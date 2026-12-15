@@ -1,8 +1,19 @@
 'use strict';
 
-// Only the curated explanations below are used. Text stays in the current tab.
+// Local answers and practice records never enter the online conversation.
+const canAskTutor=location.origin==='https://classroom.aiactuary.cn'&&
+  typeof fetch==='function'&&typeof AbortController==='function';
+let tutorRequest=null, tutorReady=false, tutorNotice='';
+
 function chatView() {
   const c=card(topic);
+  const heading='<div class="topline"><span class="over">'+esc(c.title)+'</span>'+evidence(c)+'</div>'+
+    '<h1>互动导学</h1><div class="row guide-modes">'+
+    btn('查知识卡',"switchMode('tutor')",'btn '+(mode==='tutor'?'primary':''))+
+    btn('换我来讲',"switchMode('coach')",'btn '+(mode==='coach'?'primary':''))+
+    (canAskTutor?btn('问 DeepSeek',"switchMode('deepseek')",'btn '+(mode==='deepseek'?'primary':'')):'')+
+    btn('清空对话',"switchMode(mode)",'ref')+'</div>';
+  if(mode==='deepseek'&&canAskTutor)return heading+tutorView(c);
   const entries = chatLog.map(m => {
     const refs=m.ids?.map(id=>evidence(card(id))).join('　')||'';
     const foot=refs?'<div class="evidence">'+esc(m.label)+'　'+refs+'</div>':'';
@@ -11,12 +22,8 @@ function chatView() {
   const initial=mode==='tutor'?'想从哪里开始？你可以输入一个概念，或选择下方的学习方式。':c.ask;
   const controls=['概念与公式','看推导','给个例子','常见错误','考考我','看参考答案'];
   if(['udd','cfm','balducci'].includes(c.id)) controls.unshift('比较三种假设');
-  return '<div class="topline"><span class="over">'+esc(c.title)+'</span>'+evidence(c)+'</div>'+
-    '<h1>互动导学</h1><div class="row">'+
-    btn('查知识卡',"switchMode('tutor')",'btn '+(mode==='tutor'?'primary':''))+
-    btn('换我来讲',"switchMode('coach')",'btn '+(mode==='coach'?'primary':''))+
-    btn('清空对话',"switchMode(mode)",'ref')+'</div>'+
-    '<p class="sub" style="margin:12px 0">根据关键词查找本章的知识卡。自由回答可与参考思路对照，系统只给选择题打分。</p>'+
+  return heading+
+    '<p class="sub" style="margin:12px 0">本地导学根据关键词查找本章的知识卡。自由回答可与参考思路对照，系统只给选择题打分。</p>'+
     '<div class="chat stack" id="thread" role="log">'+
     (entries.join('')||'<div class="bubble">'+fmt(initial)+'</div>')+'</div>'+
     '<form class="composer" id="guideForm"><input type="text" id="ask" aria-label="输入概念或你的解释" placeholder="'+
@@ -26,8 +33,15 @@ function chatView() {
     btn('练一道题','start([topic])','chip')+'</div>';
 }
 function teachBack(){topic=active;switchMode('coach')}
-function switchMode(m){mode=m;chatLog=[];guided=m==='coach';render('chat')}
+function switchMode(m){
+  if(m==='deepseek'&&!canAskTutor)return;
+  stopTutor();
+  mode=m;chatLog=[];guided=m==='coach';
+  if(mode==='deepseek'&&!tutorReady)return requestTutor();
+  render('chat')
+}
 function submitQuestion(value){
+  if(mode==='deepseek')return;
   const q=value.trim();
   if(!q)return;
   const compare=/三种|分数年龄比较/.test(q);
@@ -56,10 +70,108 @@ function submitQuestion(value){
   render('chat',false);
   el('ask').focus({preventScroll:true});
 }
+function tutorAnswer(s){
+  // The same escaping and untrusted KaTeX settings as the knowledge cards.
+  try{
+    return fmt(s.replace(/\\\[([\s\S]+?)\\\]/g,(_,m)=>'$$'+m+'$$')
+                .replace(/\\\((.+?)\\\)/g,(_,m)=>'$'+m+'$'));
+  }catch{return esc(s).replace(/\n/g,'<br>')}
+}
+function tutorView(c){
+  const q=tutorRequest?.question;
+  const prompts=chatLog.length?['这一步为什么成立？','换一组数字试试','给我一道变式题']:
+    ['用生活中的例子解释','一步步推导这个公式','出道题，先别给答案'];
+  const entries=chatLog.map(m=>m.role==='user'?
+    '<div class="bubble user">'+esc(m.text)+'</div>':
+    '<div class="bubble"><strong class="tutor-label">DeepSeek</strong>'+tutorAnswer(m.text)+
+    '<div class="evidence">对照知识卡　'+evidence(c)+'</div></div>').join('');
+  const intro='<div class="bubble"><strong class="tutor-label">本节提问</strong>'+
+    fmt(c.ask)+'<p class="sub">可以先说说你的思路，也可以请助教换个例子。</p></div>';
+  const busy=tutorRequest?'<div role="status" class="sub">'+
+    (q?'正在生成回答…':'正在检查助教服务…')+'</div>':'';
+  const error=tutorNotice?'<div role="alert" class="note">'+esc(tutorNotice)+'　'+
+    btn('回到本地导学',"switchMode('tutor')",'ref')+'</div>':'';
+  const controls=tutorRequest?btn('取消等待','cancelTutor()','btn'):
+    !tutorReady?btn('重新连接','requestTutor()','btn'):
+    '<form class="composer" id="tutorForm"><textarea rows="2" id="ask" maxlength="500" required '+
+    'aria-label="向 DeepSeek 提问" aria-describedby="tutorInfo" autocomplete="off" placeholder="'+
+    (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
+    '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
+    prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
+  return '<p class="sub tutor-info" id="tutorInfo">点击发送后，DeepSeek 会收到本次问题、当前公开知识卡和最近两轮 AI 对话。请勿填写个人信息。AI 回答可能有误，请对照知识卡核实。</p>'+
+    '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
+    (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
+}
+function draftQuestion(text){
+  const input=el('ask');
+  if(input.value.trim())input.value=(input.value+' '+text).slice(0,500);
+  else input.value=text;
+  input.focus();
+}
+function stopTutor(){
+  tutorRequest?.controller.abort();
+  tutorRequest=null;tutorNotice='';
+}
+function cancelTutor(){
+  const q=tutorRequest?.question;
+  stopTutor();
+  render('chat',false);
+  if(q)el('ask').value=q;
+}
+async function requestTutor(question=''){
+  if(!canAskTutor||mode!=='deepseek'||tutorRequest)return;
+  question=question.trim();
+  if(question&&(!tutorReady||question.length>500))return;
+  const req={controller:new AbortController(),question};
+  tutorRequest=req;tutorNotice='';
+  const timer=setTimeout(()=>req.controller.abort(),question?35000:6000);
+  const options={signal:req.controller.signal,credentials:'omit',mode:'same-origin',referrerPolicy:'same-origin',redirect:'error',cache:'no-store'};
+  if(question){
+    const history=chatLog.slice(-4).map(({role,text})=>({
+      role,content:[...text].slice(0,role==='user'?500:1000).join('')
+    }));
+    options.method='POST';
+    options.headers={'Content-Type':'application/json'};
+    options.body=JSON.stringify({topic,question,history});
+  }
+  render('chat',false);
+  try{
+    const response=await fetch(question?'/api/classroom/ask':'/api/classroom/status',options);
+    const data=await response.json();
+    if(tutorRequest!==req)return;
+    if(!response.ok){
+      if(response.status===429)tutorNotice='本次提问已达使用上限，请稍后再试。';
+      else if(response.status===400||response.status===422)tutorNotice='请缩短问题或换种说法后重试。';
+      else throw new Error();
+    }else if(!question){
+      tutorReady=data.enabled===true;
+      if(!tutorReady)tutorNotice='AI 助教尚未开放，仍可查阅知识卡和练习。';
+    }else{
+      if(typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>6000)throw new Error();
+      chatLog.push({role:'user',text:question},{role:'assistant',text:data.answer});
+      chatLog=chatLog.slice(-24);
+    }
+  }catch{
+    if(tutorRequest!==req)return;
+    tutorNotice=req.controller.signal.aborted?'等待超时，请稍后再试。':'暂时无法连接 AI 助教，请稍后重试。';
+  }finally{
+    clearTimeout(timer);
+    if(tutorRequest===req){
+      tutorRequest=null;
+      render('chat',false);
+      if(tutorNotice&&question)el('ask').value=question;
+    }
+  }
+}
 document.addEventListener('submit',event=>{
-  if(event.target.id!=='guideForm')return;
-  event.preventDefault();
-  submitQuestion(el('ask').value);
+  if(event.target.id==='guideForm'){
+    event.preventDefault();
+    submitQuestion(el('ask').value);
+  }else if(event.target.id==='tutorForm'){
+    event.preventDefault();
+    const q=el('ask').value.trim();
+    if(q)return requestTutor(q);
+  }
 });
 
 // Hash links make each concept shareable, including on a project subpath.

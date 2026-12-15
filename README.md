@@ -1,6 +1,6 @@
 # 寿险精算互动课堂
 
-[打开互动课堂](https://ferryhe.github.io/actuarial-classroom/) · [从生存函数开始](https://ferryhe.github.io/actuarial-classroom/#study/survival) · [学习路线](https://ferryhe.github.io/actuarial-classroom/#path/survival) · [随堂测验](https://ferryhe.github.io/actuarial-classroom/#quiz/udd)
+[打开互动课堂](https://classroom.aiactuary.cn/) · [从生存函数开始](https://classroom.aiactuary.cn/#study/survival) · [学习路线](https://classroom.aiactuary.cn/#path/survival) · [随堂测验](https://classroom.aiactuary.cn/#quiz/udd)
 
 第一章围绕单生命生存模型展开。14 个知识点分为四组，每张知识卡都有直觉解释、公式、推导、例题和可以自己回答的问题。
 
@@ -8,24 +8,26 @@
 
 100 人刚过生日，预计一年后还有 64 人活着。半年时，你预计还有多少人？
 
-进入[分数年龄实验](https://ferryhe.github.io/actuarial-classroom/#study/udd)，将年度死亡概率调到 36%，时间调到 0.5 年。比较三种模型的半年生存概率，再切换到死亡力。试着解释为何三条生存曲线有相同的起点和终点，年中却不同。
+进入[分数年龄实验](https://classroom.aiactuary.cn/#study/udd)，将年度死亡概率调到 36%，时间调到 0.5 年。比较三种模型的半年生存概率，再切换到死亡力。试着解释为何三条生存曲线有相同的起点和终点，年中却不同。
 
 ## 怎样使用
 
 - **学习路线**会标出当前概念的先修知识，并根据独立答题情况推荐下一步。可以随时跳到其他主题。
-- **互动导学**按中英文关键词和精算符号查找自编知识卡。选择「换我来讲」后可对照参考思路自评。公开版不调用生成式模型。
+- **互动导学**按中英文关键词和精算符号查找自编知识卡。选择「换我来讲」后可对照参考思路自评。离线版只使用本地导学。
+- **问 DeepSeek** 仅在 `https://classroom.aiactuary.cn` 提供。可在「互动导学」里选中一张卡，要求提示、推导或变式题。点击「发送提问」后，课堂服务会把本次问题、所选公开知识卡和最近两轮 AI 对话发给 DeepSeek。不要输入个人资料、保单数据或原始课件。请用知识卡和算例复核模型答案。
 - **生成讲义**可选学生版或教师版。勾选相同主题、使用相同试卷号，即可导出配套 Markdown 讲义，或通过浏览器打印。
 - **随堂测验**提供单题、分组、自适应五题和全章练习。选项由本地程序判分。答错和使用过提示的题会优先进入复习。
 - **学习记录**保存在当前浏览器中。可导出 JSON，切换设备或清除站点数据不会自动恢复。请勿在自由回答中填写个人信息。
 
-所有题目和参数均为教学示例。页面不收集学生回答，没有账号系统或跨设备同步。
+所有题目和参数均为教学示例。测验记录保存在浏览器内。课堂助教不保存问答正文，限额数据库只记录请求时间及经密钥散列的网络地址。默认每个 IP 每分钟最多 5 次、每天 30 次，全站每天 300 次，按北京时间计算。上游请求失败也占用次数。模型不可用时可以继续使用本地导学。
 
-## 维护与发布
+## 本地预览与检查
 
-本仓库仅包含公开教学内容。网站直接使用 `docs/`，不需要构建服务或 API 密钥。脚本、样式和数学字体均使用相对路径。GitHub Pages 使用 `main` 分支的 `/docs` 目录。发布前运行以下检查。
+静态课堂直接使用 `docs/`，不需要构建服务或 API 密钥。脚本、样式和数学字体均使用相对路径。可先检查课程内容和助教逻辑，再启动本地预览。
 
 ~~~sh
 node tests/check.cjs
+python -B -m unittest discover -s tests
 python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ~~~
 

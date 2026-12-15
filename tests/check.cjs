@@ -20,7 +20,11 @@ const run=(s)=>vm.runInContext(s,env);
 for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
   if(m[1].startsWith('vendor/'))continue;
   const src=read(m[1]);
-  assert(!/(?:SCANS|PAGES|page-previews|data:image\/webp|fetch\s*\(|XMLHttpRequest|\/ask\b|\/status\b|\.pdf\b|\.pages\b)/i.test(src),m[1]);
+  assert(!/(?:SCANS|PAGES|page-previews|data:image\/webp|XMLHttpRequest|\.pdf\b|\.pages\b)/i.test(src),m[1]);
+  if(m[1]==='guide.js'){
+    assert.equal((src.match(/\bfetch\s*\(/g)||[]).length,1);
+    assert(src.includes("fetch(question?'/api/classroom/ask':'/api/classroom/status',options)"));
+  }else assert(!/(?:fetch\s*\(|\/ask\b|\/status\b)/i.test(src),m[1]);
   vm.runInContext(src,env,{filename:m[1]})
 }
 const ids=run('all');
@@ -78,3 +82,87 @@ for(let i=1;i<=80;i++)for(let j=0;j<=100;j++){
   assert(1+1e-12>=u&&u+1e-12>=c&&c+1e-12>=b&&b>0)
 }
 console.log('Passed: 14 concepts, 14,000 quiz cases, 8,080 curve samples, prerequisites, study tools and progress.');
+
+// Exercise the online flow against a local mock only. In particular, drafts,
+// local answers and quiz records must not become remote requests.
+function tutorFixture(origin){
+  const calls=[];
+  let submit;
+  const fixture=vm.createContext({
+    location:{origin,hash:'#chat/udd'}, history:{replaceState(){},pushState(){}},
+    window:env.window,localStorage:env.localStorage,katex,AbortController,setTimeout,clearTimeout,
+    document:{...env.document,addEventListener(name,cb){if(name==='submit')submit=cb}},
+    fetch(url,options){
+      calls.push({url,options});
+      return {ok:true,json:async()=>options.method?
+        {answer:'<img src=x onerror=alert(1)> \\(p_x\\)'}:{enabled:true}};
+    }
+  });
+  for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
+    if(!m[1].startsWith('vendor/'))vm.runInContext(read(m[1]),fixture);
+  }
+  function ask(value){
+    element('ask').value=value;
+    return submit({target:{id:'tutorForm'},preventDefault(){}});
+  }
+  return {calls,ask,fixture,html:()=>element('main').innerHTML};
+}
+async function testTutor(){
+  assert(index.includes("connect-src 'self'"));
+  for(const origin of ['null','https://example.org','http://classroom.aiactuary.cn']){
+    const {calls,fixture,html}=tutorFixture(origin);
+    fixture.switchMode('deepseek');
+    fixture.submitQuestion('常见错误');
+    assert(!html().includes('DeepSeek'));
+    assert.equal(calls.length,0);
+  }
+  const {calls,fixture,ask,html}=tutorFixture('https://classroom.aiactuary.cn');
+  fixture.submitQuestion('local draft');
+  assert.equal(calls.length,0);
+  await fixture.switchMode('deepseek');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'/api/classroom/status');
+  assert(!calls[0].options.body);
+  fixture.draftQuestion('不发送');
+  await ask('  ');
+  await ask('a'.repeat(501));
+  assert.equal(calls.length,1);
+  for(let i=0;i<4;i++){
+    await ask('问题'+i);
+    const {url,options}=calls[i+1];
+    assert.equal(url,'/api/classroom/ask');
+    assert.equal(options.method,'POST');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.mode,'same-origin');
+    assert.equal(options.redirect,'error');
+    const body=JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(),['history','question','topic']);
+    assert.equal(body.question,'问题'+i);
+    assert.equal(body.topic,'udd');
+    assert.equal(body.history.length,2*Math.min(i,2));
+    if(i)assert.equal(body.history[0].content,'问题'+Math.max(0,i-2));
+    assert(!options.body.includes('local draft'));
+    assert(!html().includes('<img src=x'));
+    assert(html().includes('class="katex"'));
+  }
+  fixture.fetch=async()=>({ok:false,status:429,json:async()=>({error:'over limit'})});
+  await ask('请再解释一下');
+  assert(html().includes('上限'));
+  assert.equal(element('ask').value,'请再解释一下');
+  let release,signal;
+  fixture.fetch=(_,opts)=>new Promise(resolve=>{signal=opts.signal;release=resolve});
+  const pending=ask('last question');
+  fixture.choose('force');
+  assert(signal.aborted);
+  release({ok:true,json:async()=>({answer:'stale'})});
+  await pending;
+  assert(!html().includes('stale'));
+  assert(html().includes('死亡力'));
+  const offline=tutorFixture('https://classroom.aiactuary.cn');
+  offline.fixture.fetch=async()=>({ok:true,json:async()=>({enabled:false})});
+  await offline.fixture.switchMode('deepseek');
+  assert(offline.html().includes('回到本地导学'));
+  assert(!offline.html().includes('id="tutorForm"'));
+  console.log('Passed: tutor origin, consent, context, escaping, fallback, cancellation and limits.');
+}
+testTutor().catch(error=>{console.error(error);process.exitCode=1});

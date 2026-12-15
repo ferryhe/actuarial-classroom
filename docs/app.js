@@ -53,6 +53,7 @@ function choose(id,to='study'){
  render(to)
 }
 function render(to=tab,reset=true){
+ if(to!=='chat'||mode!=='deepseek')stopTutor();
  tab=to;
  const hash='#'+tab+'/'+active;
  if(location.hash!==hash) history[location.hash?'pushState':'replaceState'](null,'',hash);

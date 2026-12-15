@@ -5,8 +5,9 @@
 !/README.md
 !/tests/
 !/tests/check.cjs
+!/tutor.py
+!/tests/test_tutor.py
 !/docs/
-!/docs/.nojekyll
 !/docs/index.html
 !/docs/icon.svg
 !/docs/style.css

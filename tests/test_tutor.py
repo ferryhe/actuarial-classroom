@@ -1,0 +1,135 @@
+"""Exercise real HTTP parsing with in-memory requests and a mocked model provider."""
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+import ipaddress
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import tutor
+
+CARDS = tutor.load_cards(ROOT / "docs" / "cards.js")
+QUESTION = {"topic": "udd", "question": "半年生存概率怎么计算？", "history": []}
+CLIENT = "192.0.2.91"
+FAKE_KEY = "test-credential-for-mocks"
+
+
+class TutorTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.server = SimpleNamespace(database=Path(temp.name) / "quota.sqlite", key=FAKE_KEY,
+                                      cards=CARDS, calls=threading.BoundedSemaphore(1))
+        provider = patch.object(tutor, "HTTPSConnection")
+        self.transport = provider.start()
+        self.addCleanup(provider.stop)
+        self.http = self.transport.return_value
+        self.response = self.http.getresponse.return_value
+        self.response.status = 200
+        self.response.read.return_value = json.dumps({
+            "choices": [{"message": {"content": "看 $q_x$。", "reasoning_content": "internal"}}]
+        }).encode()
+
+    def call(self, data=QUESTION, path="/api/classroom/ask", method="POST", **headers):
+        raw = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
+        fields = {"Origin": tutor.ORIGIN, "Content-Type": "application/json", "X-Classroom-IP": CLIENT,
+                  "Content-Length": str(len(raw)), **headers}
+        head = f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in fields.items())
+        output = BytesIO()
+        socket = Mock()
+        socket.makefile.return_value = BytesIO((head + "\r\n").encode() + raw)
+        socket.sendall.side_effect = output.write
+        tutor.Tutor(socket, ("127.0.0.1", 12345), self.server)
+        head, content = output.getvalue().split(b"\r\n\r\n")
+        self.assertIn(b"Cache-Control: no-store", head)
+        self.assertNotIn(FAKE_KEY.encode(), content)
+        return int(head.split()[1]), json.loads(content)
+
+    def test_status_and_disabled(self):
+        self.assertEqual(len(CARDS), 14)
+        self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": True}))
+        self.server.key = ""
+        self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": False}))
+        self.assertEqual(self.call()[0], 503)
+        self.transport.assert_not_called()
+
+    def test_approved_context_and_response_only(self):
+        history = [{"role": "user", "content": "解释一下"}, {"role": "assistant", "content": "a" * 1500}]
+        self.assertEqual(self.call({**QUESTION, "history": history}), (200, {"answer": "看 $q_x$。"}))
+        self.transport.assert_called_once_with("api.deepseek.com", timeout=25)
+        method, route, raw, headers = self.http.request.call_args.args
+        self.assertEqual((method, route), ("POST", "/chat/completions"))
+        self.assertEqual(headers["Authorization"], "Bearer " + FAKE_KEY)
+        body = json.loads(raw)
+        self.assertEqual(body["model"], "deepseek-flash")
+        self.assertEqual(body["max_tokens"], 700)
+        self.assertFalse(body["stream"])
+        self.assertEqual([turn["role"] for turn in body["messages"]], ["system", "user", "assistant", "user"])
+        self.assertEqual(len(body["messages"][2]["content"]), 1000)
+        self.assertIn(CARDS["udd"]["idea"], body["messages"][0]["content"].replace("\\\\", "\\"))
+        self.assertNotIn(CARDS["force"]["idea"], body["messages"][0]["content"])
+        self.assertNotIn(CLIENT.encode(), raw)
+        self.assertNotIn(FAKE_KEY.encode(), raw)
+        saved = self.server.database.read_bytes()
+        for text in (CLIENT, FAKE_KEY, QUESTION["question"]):
+            self.assertNotIn(text.encode(), saved)
+
+    def test_invalid_requests_do_not_spend_quota(self):
+        self.assertEqual(self.call(Origin="https://example.org")[0], 403)
+        self.assertEqual(self.call(path="/other")[0], 404)
+        self.assertEqual(self.call(**{"Content-Type": "text/plain"})[0], 415)
+        self.assertEqual(self.call(**{"X-Classroom-IP": "spoof"})[0], 400)
+        self.assertEqual(self.call(b"x" * (tutor.MAX_BODY + 1))[0], 413)
+        for data in (b"bad JSON", {**QUESTION, "model": "other"}, {**QUESTION, "topic": "bad"},
+                     {**QUESTION, "question": "x" * 501}, {**QUESTION, "history": [None] * 6},
+                     {**QUESTION, "history": [{"role": "system", "content": "bad"}, {}]}):
+            self.assertEqual(self.call(data)[0], 400)
+        self.transport.assert_not_called()
+        self.assertFalse(self.server.database.exists())
+
+    def test_busy_and_provider_errors(self):
+        with self.server.calls:
+            self.assertEqual(self.call()[0], 503)
+        self.transport.assert_not_called()
+        self.response.status = 302
+        self.assertEqual(self.call()[0], 502)
+        self.response.read.assert_not_called()
+        self.response.status = 200
+        self.response.read.side_effect = TimeoutError(FAKE_KEY)
+        self.assertEqual(self.call()[0], 502)
+        self.assertEqual(self.transport.call_count, 2)
+
+    def test_minute_limit_then_midnight(self):
+        with patch.object(tutor, "PER_MINUTE", 1), patch.object(tutor, "PER_DAY", 2), \
+                patch.object(tutor.time, "time", return_value=100) as clock:
+            self.assertEqual(self.call()[0], 200)
+            self.assertEqual(self.call()[0], 429)
+            clock.return_value = 161
+            self.assertEqual(self.call()[0], 200)
+            clock.return_value = 57600 - 1
+            self.assertEqual(self.call()[0], 429)
+            clock.return_value += 1  # midnight in China
+            self.assertEqual(self.call()[0], 200)
+        self.assertEqual(self.transport.call_count, 3)
+
+    def test_concurrent_global_quota(self):
+        def attempt(index):
+            try:
+                tutor.reserve(self.server.database, FAKE_KEY, ipaddress.ip_address(f"192.0.2.{index}"), 100)
+                return True
+            except tutor.Problem as exc:
+                self.assertEqual(exc.status, 429)
+                return False
+        with patch.object(tutor, "TOTAL_DAY", 3), ThreadPoolExecutor(max_workers=4) as pool:
+            self.assertEqual(sum(pool.map(attempt, range(12))), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

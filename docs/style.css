@@ -21,3 +21,13 @@ main{min-width:0;flex:1;padding:3px 4px 20px;max-width:1030px}h1,h2,h3,p{margin:
 #thread{scrollbar-width:thin}#thread .bubble{overflow-x:auto}
 @media(max-width:860px){nav{gap:18px}#derivation{scroll-margin-top:150px}}
 @media(max-width:520px){nav{gap:0}.quick{gap:6px}.quick .btn{padding:7px 12px}.quick .ref{margin-left:2px}.labgrid svg{font-size:14px}}
+.guide-modes .ref{margin-left:auto}
+.tutor-info{margin:12px 0;max-width:70ch}
+.tutor-thread .user{white-space:pre-wrap}
+.tutor-label{display:block;color:var(--teal);font-size:13px;letter-spacing:.03em;margin-bottom:6px}
+.tutor-thread [role=status]{padding:5px 12px;border-left:3px solid var(--teal)}
+.tutor-thread+.btn{margin:10px 4px}
+#tutorForm textarea{flex:1;resize:vertical;min-height:68px;line-height:1.6}
+#tutorForm button{align-self:flex-end}
+#tutorForm+.actions{gap:8px;margin-top:10px}
+@media(max-width:520px){.guide-modes{gap:6px}.guide-modes .btn{padding:7px 8px}.tutor-info{font-size:12px}#tutorForm{gap:6px}#tutorForm textarea{font-size:16px}}
