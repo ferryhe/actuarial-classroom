@@ -73,8 +73,11 @@ function submitQuestion(value){
 function tutorAnswer(s){
   // The same escaping and untrusted KaTeX settings as the knowledge cards.
   try{
-    return fmt(s.replace(/\\\[([\s\S]+?)\\\]/g,(_,m)=>'$$'+m+'$$')
-                .replace(/\\\((.+?)\\\)/g,(_,m)=>'$'+m+'$'));
+    const text=s.replace(/\\\[([\s\S]+?)\\\]/g,(_,m)=>'$$'+m+'$$')
+                .replace(/\\\((.+?)\\\)/g,(_,m)=>'$'+m+'$');
+    // Group unbraced decimal durations before p_x and q_x in formulas only.
+    return fmt(text.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g,math=>
+      math.replace(/([$\s=+({,-]|\{\})_(\d+\.\d+)(?=\s*[pq]_)/g,'$1_{$2}')));
   }catch{return esc(s).replace(/\n/g,'<br>')}
 }
 function tutorView(c){

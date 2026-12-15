@@ -1,6 +1,6 @@
 # 寿险精算互动课堂
 
-[打开互动课堂](https://classroom.aiactuary.cn/) · [从生存函数开始](https://classroom.aiactuary.cn/#study/survival) · [学习路线](https://classroom.aiactuary.cn/#path/survival) · [随堂测验](https://classroom.aiactuary.cn/#quiz/udd)
+[打开互动课堂](https://classroom.aiactuary.cn/) · [问 DeepSeek](https://classroom.aiactuary.cn/#chat/udd) · [学习路线](https://classroom.aiactuary.cn/#path/survival) · [随堂测验](https://classroom.aiactuary.cn/#quiz/udd)
 
 第一章围绕单生命生存模型展开。14 个知识点分为四组，每张知识卡都有直觉解释、公式、推导、例题和可以自己回答的问题。
 

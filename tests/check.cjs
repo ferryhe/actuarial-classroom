@@ -117,6 +117,10 @@ async function testTutor(){
     assert.equal(calls.length,0);
   }
   const {calls,fixture,ask,html}=tutorFixture('https://classroom.aiactuary.cn');
+  assert.equal(fixture.tutorAnswer('$_0.5 q_x$'),fixture.fmt('$_{0.5} q_x$'));
+  assert.equal(fixture.tutorAnswer('\\[{}_0.25p_x=0.91\\]'),fixture.fmt('$${}_{0.25}p_x=0.91$$'));
+  const unchanged='_0.5 q_x $a_0.5 q_x+{}_{0.25}p_x+{}_0.5 z_x$';
+  assert.equal(fixture.tutorAnswer(unchanged),fixture.fmt(unchanged));
   fixture.submitQuestion('local draft');
   assert.equal(calls.length,0);
   await fixture.switchMode('deepseek');
