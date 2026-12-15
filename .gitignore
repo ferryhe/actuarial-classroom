@@ -1,0 +1,25 @@
+# Only classroom source and the static public site belong here.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/tests/
+!/tests/check.cjs
+!/docs/
+!/docs/.nojekyll
+!/docs/index.html
+!/docs/icon.svg
+!/docs/style.css
+!/docs/path.css
+!/docs/app.js
+!/docs/path.js
+!/docs/cards.js
+!/docs/questions.js
+!/docs/guide.js
+!/docs/activities.js
+!/docs/vendor/
+!/docs/vendor/LICENSE
+!/docs/vendor/katex.min.js
+!/docs/vendor/katex.min.css
+!/docs/vendor/fonts/
+!/docs/vendor/fonts/KaTeX_*.woff2
