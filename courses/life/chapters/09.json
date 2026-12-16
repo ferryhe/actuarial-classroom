@@ -1,0 +1,220 @@
+{
+  "number": 9,
+  "title": "费用负荷保费",
+  "about": "将首年开支、续期费用与佣金计入保费。",
+  "stages": [
+    [
+      3,
+      "列清费用",
+      "费用按什么收、何时收？"
+    ],
+    [
+      5,
+      "解出毛保费",
+      "怎样处理与保费挂钩的费用？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "gross",
+      "chapter": 9,
+      "title": "毛保费与净保费",
+      "aliases": [
+        "营业保费",
+        "费用负荷保费",
+        "gross",
+        "premium",
+        "附加保费"
+      ],
+      "needs": [],
+      "idea": "先算保险责任本身需要多少保费，再把运营费用摊进每次缴费。本章只考虑费用负荷。",
+      "formula": "G=P+E,\\qquad G\\ddot a=B+C",
+      "proof": "设 $B$ 和 $C$ 分别为给付和费用的期望现值，$\\ddot a$ 为单位缴费流的期望现值。两项分别除以同一缴费因子，得到净保费和费用部分。",
+      "example": "给付现值 900，费用现值 120，缴费因子 6，年净保费 150，毛保费 170。",
+      "pitfall": "整张保单的费用现值不宜直接加到每期净保费上。",
+      "ask": "每期费用部分乘缴费因子得到什么？",
+      "answer": "按同一基础计算的费用期望现值。"
+    },
+    {
+      "id": "expense",
+      "chapter": 9,
+      "title": "保险费用的计量基础",
+      "aliases": [
+        "签单费",
+        "固定费用",
+        "保额比例",
+        "费用分类"
+      ],
+      "needs": [
+        "gross"
+      ],
+      "idea": "一份保单可以同时有固定开支、按保额计的开支和按保费计的开支。先把它们换算为同一时点的金额。",
+      "formula": "C_0=f+\\alpha S+\\beta G",
+      "proof": "每单固定支出记为 $f$，保额 $S$ 乘相应比例，首期毛保费 $G$ 乘另一比例。若都在签单时发生则直接相加。",
+      "example": "固定费 30，保额 10000 按 0.1% 收取，首期保费 500 按 4% 收取，合计 60。",
+      "pitfall": "千分之一和百分之一相差十倍。",
+      "ask": "只把保额翻倍，其他数值固定，哪笔费用翻倍？",
+      "answer": "只有按保额计提的部分。"
+    },
+    {
+      "id": "renewal",
+      "chapter": 9,
+      "title": "首年与续年费用",
+      "aliases": [
+        "初始费用",
+        "续期费用",
+        "续年费用"
+      ],
+      "needs": [
+        "expense"
+      ],
+      "idea": "首年有核保、签发等支出，后续年份多为维护费。分开列出首笔，就能避免费用重算。",
+      "formula": "C=f_0+f_r(\\ddot a-1)",
+      "proof": "假定续费随每次续期缴费发生。单位期初缴费年金包含时点 0 的 1，扣除它，剩下的就是续期因子。",
+      "example": "首年费用 70，后续每次 8，缴费年金 5.5，费用现值为 $70+8(5.5-1)=106$。",
+      "pitfall": "若首年已包含维护费，不要再算一次。",
+      "ask": "如果只收一次保费且没有后续费用呢？",
+      "answer": "缴费因子为 1，续年项为零。"
+    },
+    {
+      "id": "proportional",
+      "chapter": 9,
+      "title": "按保费比例计费",
+      "aliases": [
+        "比例费用",
+        "佣金",
+        "费用率"
+      ],
+      "needs": [
+        "gross",
+        "expense"
+      ],
+      "idea": "保费越高，按比例收取的佣金也越高。把与毛保费一起变化的项移到等号同一侧。",
+      "formula": "G=\\frac{B+F}{(1-\\beta)\\ddot a}",
+      "proof": "每收到一笔毛保费 $G$，就支出费用 $\\beta G$。设单位期初缴费年金现值因子为 $\\ddot a$，则比例费用的期望现值为 $\\beta G\\ddot a$。可用于给付与固定费用的期望现值为 $(1-\\beta)G\\ddot a=B+F$，其中 $\\beta<1$。",
+      "example": "给付与固定费用合计现值 900，缴费因子 5，比例费用 10%，毛保费为 $900/4.5=200$。",
+      "pitfall": "把净额简单乘以 1.1 无法覆盖按毛额收取的 10%。",
+      "ask": "收到 200 后能用于其余支出的金额是多少？",
+      "answer": "先扣去 20，剩 180。乘缴费因子 5 正好是 900。"
+    },
+    {
+      "id": "initial",
+      "chapter": 9,
+      "title": "首年额外佣金",
+      "aliases": [
+        "首年佣金",
+        "续年佣金",
+        "费用现值"
+      ],
+      "needs": [
+        "renewal",
+        "proportional"
+      ],
+      "idea": "当首年和续年佣金率不同，先按续年费率覆盖所有保费，再补首年的差额。",
+      "formula": "G=\\frac{B+F}{(1-\\beta_r)\\ddot a-(\\beta_0-\\beta_r)}",
+      "proof": "每期毛保费为 $G$，全部缴费的现值期望为 $G\\ddot a$。用 $c=\\beta_0+\\beta_r(\\ddot a-1)$ 表示佣金现值因子，则收支平衡给出\n\n$$G\\ddot a=B+F+Gc.$$\n\n移项得 $G(\\ddot a-c)=B+F$。验算时把毛保费代回原式，分别计算全部保费收入与包括佣金的全部支出。\n\n先把首期拆出来也能检查分母。若每单首期固定费用为 $f_0$，以后每次实收保费时另支出 $f_r$，则\n\n$$G[(1-\\beta_0)+(1-\\beta_r)(\\ddot a-1)]=B+f_0+f_r(\\ddot a-1).$$\n\n若缴清后仍发生管理费，另按管理费持续期计现值。按每千元保额计收的费用应乘保额再除以 1000。",
+      "example": "缴费因子 5，首年佣金 30%，续年 5%，净收入因子为 $0.95\\times5-0.25=4.5$。",
+      "pitfall": "首年多出的比例只收一次。",
+      "ask": "两种佣金率相等时会怎样？",
+      "answer": "差额消失，回到每期统一比例计费。"
+    }
+  ],
+  "concepts": {
+    "gross": {
+      "english": "Gross premium",
+      "variables": [
+        "G",
+        "premium",
+        "B",
+        "C",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "各项收入和费用按相同基础估值",
+      "boundary": "缴费因子为正，费用依赖毛保费时须联立求解",
+      "timeline": "签单时平衡全部期望现值",
+      "related": [
+        "balance"
+      ],
+      "terms": [
+        "毛保费"
+      ]
+    },
+    "expense": {
+      "english": "Expense basis",
+      "variables": [
+        "fixed",
+        "alpha",
+        "S",
+        "beta",
+        "G"
+      ],
+      "unit": "money",
+      "condition": "辨明固定、按保额、按保费三类基数",
+      "boundary": "当期费用不能直接当作所有期间的费用现值",
+      "timeline": "按发生期计费后再折现",
+      "related": [
+        "stream"
+      ]
+    },
+    "renewal": {
+      "english": "Initial and renewal expenses",
+      "variables": [
+        "C",
+        "fixed",
+        "af"
+      ],
+      "unit": "money",
+      "condition": "首期确定收取，其后随缴费发生",
+      "boundary": "期初年金因子扣除1才是续期因子，只有首期时续期为零",
+      "timeline": "首期在时刻0",
+      "related": [
+        "dueann"
+      ]
+    },
+    "proportional": {
+      "english": "Proportional expenses",
+      "variables": [
+        "G",
+        "B",
+        "F",
+        "beta",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "各期均按当期毛保费的相同比例计费",
+      "boundary": "扣费后缴费因子须为正。缴费因子与实际收取时间一致即可，不要求期初缴费；当期费用乘缴费因子才是总费用现值",
+      "timeline": "费用与保费同一期发生",
+      "related": [
+        "balance",
+        "dueann"
+      ]
+    },
+    "initial": {
+      "english": "First-year commission",
+      "variables": [
+        "G",
+        "B",
+        "F",
+        "first",
+        "renew",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "首期必缴，首续期佣金分别按当期毛保费计",
+      "boundary": "缴费因子至少为1，扣佣后有效因子为正，首期比例可低于续期",
+      "timeline": "首期单列，续期从时刻1起",
+      "related": [
+        "dueann",
+        "balance"
+      ],
+      "calculator": {
+        "unit": "period",
+        "places": 2
+      },
+      "terms": [
+        "首年额外佣金"
+      ]
+    }
+  }
+}

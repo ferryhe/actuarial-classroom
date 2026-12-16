@@ -1,0 +1,293 @@
+{
+  "number": 8,
+  "title": "净保费理论",
+  "about": "用收支平衡准则求出每期应缴的净保费。",
+  "stages": [
+    [
+      3,
+      "确定定价基础",
+      "期望平衡能消除哪些风险？"
+    ],
+    [
+      5,
+      "连续收付",
+      "如何求保费率和损失方差？"
+    ],
+    [
+      7,
+      "比较离散与半连续",
+      "哪一边的时点变了？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "balance",
+      "chapter": 8,
+      "title": "收支平衡准则",
+      "aliases": [
+        "等价原则",
+        "平衡原则",
+        "损失变量",
+        "净保费",
+        "equivalence"
+      ],
+      "needs": [],
+      "idea": "站在保险人一侧，给付现值减去保费现值就是签单损失。净保费使这项损失的期望为零。",
+      "formula": "L=Z-PY,\\quad E[L]=0\\Rightarrow P=E[Z]/E[Y]",
+      "proof": "令 $Y$ 为每次缴 1 的保费流现值。固定费率 $P$ 可移出期望。只要 $E[Y]>0$，就可以解出均衡保费。",
+      "example": "给付期望现值 360，单位保费流期望现值 12，年净保费为 30。",
+      "pitfall": "期望为零不保证每一张保单收支相等。",
+      "ask": "若缴费期缩短而保障不变，年保费怎样变？",
+      "answer": "可缴费次数减少，分母通常变小，年保费上升。"
+    },
+    {
+      "id": "pooling",
+      "chapter": 8,
+      "title": "独立保单与平均损失",
+      "aliases": [
+        "大数定律",
+        "风险分散",
+        "概率基础"
+      ],
+      "needs": [
+        "balance"
+      ],
+      "idea": "许多同类保单一起观察，平均损失的波动可以缩小。",
+      "formula": "\\mathrm{Var}(\\bar L_N)=\\sigma^2/N",
+      "proof": "若各单相互独立且方差同为 $\\sigma^2$，总损失方差是 $N\\sigma^2$，除以保单数的平方就得到平均损失方差。",
+      "example": "单张标准差 200，100 张独立同类保单的平均损失标准差为 20。",
+      "pitfall": "同分布不能推出独立。不同保单之间的协方差由相关系数与各自标准差决定，对角项为单张保单自身的方差。",
+      "ask": "把保单数扩大四倍，平均损失标准差怎样变化？",
+      "answer": "缩小到一半，标准差与数量的平方根成反比。"
+    },
+    {
+      "id": "single",
+      "chapter": 8,
+      "title": "趸缴净保费",
+      "aliases": [
+        "一次缴清",
+        "趸交",
+        "single",
+        "premium"
+      ],
+      "needs": [
+        "balance"
+      ],
+      "idea": "签单即收足全部净保费。这笔确定收入的现值就是它自己。",
+      "formula": "\\Pi=E[Z],\\qquad \\mathrm{Var}(L)=\\mathrm{Var}(Z)",
+      "proof": "把 $Y=1$ 代入平衡式。损失等于给付现值减去常数，分布平移，方差不变。",
+      "example": "保额 5000，单位给付精算现值 0.08，趸缴净保费为 400。",
+      "pitfall": "一次收钱不代表保险责任只持续一年。",
+      "ask": "扣除确定的保费后，什么发生了变化？",
+      "answer": "均值变为零，围绕均值的波动不变。"
+    },
+    {
+      "id": "flowpremium",
+      "chapter": 8,
+      "title": "完全连续净保费",
+      "aliases": [
+        "连续缴费",
+        "连续保费",
+        "完全连续"
+      ],
+      "needs": [
+        "balance"
+      ],
+      "idea": "在世时持续缴费，死亡时立即给付。求的是每年的缴费速率。",
+      "formula": "\\bar P=\\bar A_x/\\bar a_x",
+      "proof": "单位保额终身寿险的给付期望现值为 $\\bar A_x$，每年按 1 连续缴费的期望现值为 $\\bar a_x$，令两边相等。",
+      "example": "死亡力恒为 0.02、利息力恒为 0.03 时，保险现值为 0.4，年金现值为 20，保费率为 0.02。",
+      "pitfall": "若只缴前十年，分母要截断。",
+      "ask": "死亡力恒为 $\\mu$ 时，为何单位终身保费率等于它？",
+      "answer": "分子和分母的积分只相差常数因子 $\\mu$。"
+    },
+    {
+      "id": "lossvar",
+      "chapter": 8,
+      "title": "连续终身险的损失方差",
+      "aliases": [
+        "损失方差",
+        "二阶矩",
+        "风险"
+      ],
+      "needs": [
+        "flowpremium"
+      ],
+      "idea": "活得越久，死亡给付折现越多，同时缴费越多。这两项随机量来自同一条寿命路径。",
+      "formula": "\\mathrm{Var}(L)=(1+\\bar P/\\delta)^2\\mathrm{Var}(Z)",
+      "proof": "单位保额、正利息力、终身缴费下，$Y=(1-Z)/\\delta$。代回 $L=Z-\\bar P Y$ 得到关于 $Z$ 的一次函数。\n\n二阶矩对给付现值整体平方。例如死亡年末付 1 时，第 $k+1$ 年死亡路径的折现部分满足\n\n$$(v^{k+1})^2=(1+i)^{-2(k+1)}=e^{-2\\delta(k+1)}.$$\n\n概率只乘一次。改用自然指数时才需要在指数中写出利息力。",
+      "example": "若 $\\bar P/\\delta=0.5$，给付现值方差为 0.04，则损失方差为 $1.5^2\\times0.04=0.09$。",
+      "pitfall": "不能把缴费现值和给付现值当作独立变量。",
+      "ask": "为何倍率需要平方？",
+      "answer": "方差计算的是偏离均值的平方。"
+    },
+    {
+      "id": "annualpremium",
+      "chapter": 8,
+      "title": "完全离散净保费",
+      "aliases": [
+        "年缴",
+        "年末付",
+        "离散保费"
+      ],
+      "needs": [
+        "balance"
+      ],
+      "idea": "每年初生存时缴费，死亡年度末给付。签单时收取第一笔。",
+      "formula": "P_x=A_x/\\ddot a_x",
+      "proof": "保额为 $S$，每年年初生存时缴费。等价原则给出 $P\\ddot a_x=SA_x$。\n\n各年死亡概率恒为 $q>0$ 时，设 $v=1/(1+i)$，公比 $r=v(1-q)<1$。时刻 $k$（第 $k+1$ 个保单年度初）缴费的现值因子为 $r^k$，该年末单位死亡给付的现值因子为 $vqr^k$，多折现一年。\n\n$$\\ddot a_x=\\sum_{k=0}^\\infty r^k=\\frac{1+i}{i+q}.$$\n\n$$A_x=\\sum_{k=0}^\\infty vqr^k=\\frac{q}{i+q}.$$\n\n两级数共有因子 $1/(1-r)$。约去后 $P=Svq$。用一年收支独立验算，年初保费累积到年末，应有 $P(1+i)=Sq$。",
+      "example": "保险现值 0.36，期初年金现值 16，单位年保费 0.0225。保额一万元对应 225 元。",
+      "pitfall": "死亡年末给付比期初缴费多一个 $v$。公比恒定时，保费率 $vq$ 与给付现值 $vq/(1-r)$ 要分清。",
+      "ask": "限缴 $h$ 年时，哪一项改变？",
+      "answer": "保障相同，分母换成最多 $h$ 笔的期初生存年金。"
+    },
+    {
+      "id": "semi",
+      "chapter": 8,
+      "title": "半连续净保费",
+      "aliases": [
+        "半连续",
+        "即付",
+        "年初缴费"
+      ],
+      "needs": [
+        "flowpremium",
+        "annualpremium"
+      ],
+      "idea": "缴费仍在每年初，给付提前到死亡时刻。要分别处理两侧的时点。",
+      "formula": "P_x^{*}=\\bar A_x/\\ddot a_x",
+      "proof": "单位给付用死亡即付保险现值。收取保费的日期没有变化，沿用期初年金。",
+      "example": "即付保险现值 0.42，年初缴费年金现值 15，年净保费为 0.028。",
+      "pitfall": "只改变给付日期，不应同时改成连续缴费。",
+      "ask": "正利率下与完全离散保费相比如何？",
+      "answer": "同额死亡给付提前，其现值不减，缴费分母相同，故年保费不低于完全离散型。"
+    }
+  ],
+  "concepts": {
+    "balance": {
+      "english": "Equivalence principle",
+      "variables": [
+        "loss",
+        "Z",
+        "premium",
+        "annY"
+      ],
+      "unit": "period",
+      "condition": "收入与支出期望现值相等",
+      "boundary": "单位保费流的期望现值为正；期望损失为零不保证逐单为零",
+      "timeline": "同一签单日估值",
+      "related": [
+        "present",
+        "stream",
+        "future"
+      ]
+    },
+    "pooling": {
+      "english": "Risk pooling",
+      "variables": [
+        "loss",
+        "groupN",
+        "var",
+        "sd"
+      ],
+      "unit": "variance",
+      "condition": "同方差且两两不相关时可直接除以保单数",
+      "boundary": "有相关性须计入全部协方差，平均损失与总损失方差不同",
+      "timeline": "各单同一估值时点",
+      "related": [
+        "hatten"
+      ],
+      "terms": [
+        "保单组合方差"
+      ]
+    },
+    "single": {
+      "english": "Single net premium",
+      "variables": [
+        "single",
+        "Z",
+        "loss"
+      ],
+      "unit": "money",
+      "condition": "签单时一次缴清固定保费",
+      "boundary": "减去常数不改变方差，方差单位元²",
+      "timeline": "签单时缴费，未来给付折回",
+      "related": [
+        "present"
+      ]
+    },
+    "flowpremium": {
+      "english": "Continuous net premium",
+      "variables": [
+        "barA",
+        "abar",
+        "flow"
+      ],
+      "unit": "annual",
+      "condition": "即付终身险，生存时连续缴费",
+      "boundary": "连续年金因子有限且为正；单位保额结果按保额放大",
+      "timeline": "死亡时停止缴费",
+      "related": [
+        "continuous",
+        "contwhole"
+      ]
+    },
+    "lossvar": {
+      "english": "Continuous loss variance",
+      "variables": [
+        "loss",
+        "flow",
+        "delta",
+        "Z"
+      ],
+      "unit": "variance",
+      "condition": "单位保额、恒定非零利息力、完全连续终身险",
+      "boundary": "方差的倍数要平方，零利息力改从原始现金流推导",
+      "timeline": "保费连续缴至死亡",
+      "related": [
+        "twin"
+      ]
+    },
+    "annualpremium": {
+      "english": "Fully discrete net premium",
+      "variables": [
+        "A",
+        "a",
+        "annual",
+        "S",
+        "q",
+        "v"
+      ],
+      "unit": "annual",
+      "condition": "终身保险，年初在保缴费，死亡年度末支付",
+      "boundary": "简化为保额乘v乘q须各年龄年死亡概率恒定且级数收敛，不适用于限缴",
+      "timeline": "同年保费在年初，保险金在年末",
+      "related": [
+        "whole",
+        "dueann",
+        "gross",
+        "term"
+      ],
+      "calculator": {
+        "unit": "annual",
+        "places": 2
+      }
+    },
+    "semi": {
+      "english": "Semi-continuous insurance",
+      "variables": [
+        "barA",
+        "a",
+        "semi"
+      ],
+      "unit": "annual",
+      "condition": "死亡即付，按年期初缴费",
+      "boundary": "分母为离散期初年金，不能换成连续年金",
+      "timeline": "保费与保险金时点不同",
+      "related": [
+        "uddclaim",
+        "dueann"
+      ]
+    }
+  }
+}

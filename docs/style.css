@@ -34,3 +34,9 @@ main{min-width:0;flex:1;padding:3px 4px 20px;max-width:1030px}h1,h2,h3,p{margin:
 .bridge{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .bridge ol{padding-left:1.6em;margin-bottom:0}.bridge li{margin-top:10px;overflow-wrap:anywhere}
 .bridge .katex{max-width:100%;overflow-x:auto;overflow-y:hidden;display:inline-block;vertical-align:middle;padding:3px 0}
+.bank-filter{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.bank-filter input,.bank-filter select{background:#fff;border:1px solid #cddbd6;border-radius:8px;padding:10px 12px;min-width:0;max-width:100%}
+.bank-filter input{flex:2 1 170px}
+.bank-filter select{flex:1 1 auto}
+.bank-item p{line-height:1.85;overflow-wrap:anywhere}
+.bank-item .topline{flex-wrap:wrap;gap:6px}

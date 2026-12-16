@@ -25,3 +25,14 @@
 !/docs/vendor/katex.min.css
 !/docs/vendor/fonts/
 !/docs/vendor/fonts/KaTeX_*.woff2
+!/build_course.py
+!/backend/
+!/backend/*.py
+!/courses/
+!/courses/life/
+!/courses/life/course.json
+!/courses/life/ontology.json
+!/courses/life/questions.json
+!/courses/life/chapters/
+!/courses/life/chapters/[0-9][0-9].json
+!/tests/test_course.py

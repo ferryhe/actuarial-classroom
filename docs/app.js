@@ -1,6 +1,13 @@
 'use strict';
 const $=s=>document.querySelector(s), el=id=>document.getElementById(id);
-const names={study:'知识卡',path:'学习路线',chat:'互动导学',lesson:'生成讲义',quiz:'随堂测验',review:'学习记录'};
+for (const course of courses) {
+  for (const ch of course.chapters) {
+    ch.cards = CARDS.filter(c => (c.course || 'life') === course.id && (c.chapter || 1) === ch.number);
+    for (const c of ch.cards) c.next = ch.cards.filter(d => d.needs.includes(c.id)).map(d => d.id);
+  }
+}
+
+const names={study:'知识卡',path:'学习路线',chat:'互动导学',lesson:'生成讲义',quiz:'随堂测验',bank:'章节题库',review:'学习记录'};
 const localBook=typeof lectureBook!=='undefined';
 if(localBook) names.source='原讲义';
 const pad=n=>String(n).padStart(2,'0');
@@ -28,7 +35,7 @@ function save(){
 }
 function enter(book,ch){
   course=book;chapter=ch;topics=ch.cards;all=topics.map(c=>c.id);
-  short=ch.number===1&&book.id==='life'?firstTitles:topics.map(c=>c.title);
+  short=ch.shortTitles||topics.map(c=>c.title);
   statskey=chapterKey(book,ch);state=progress(book,ch);
   active=topic=state.last;selected=new Set([active]);exam=null;done=[];queue=[];
   teacher=false;handout='';chatLog=[];guided=false;mode='tutor';paperSeed=1;
@@ -104,7 +111,6 @@ function openRoute(){
   else {save();render(view)}
 }
 
-const firstTitles=['生存函数','死亡力','寿命的矩','四种死亡力模型','余寿的条件分布','延期死亡','余寿递推','生存群','生命表与人年','中心死亡率','死亡均匀分布','常数死亡力','Balducci 假设','选择与终极表'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eq=(s,d=false)=>(d?'<div class="eq">':'')+katex.renderToString(s.trim(),{displayMode:d,throwOnError:false,strict:'ignore',trust:false,maxExpand:400,maxSize:10})+(d?'</div>':'');
 function fmt(s){
@@ -118,7 +124,7 @@ function record(id){let a=state.attempts.filter(x=>x.id===id);return {a,last:a.a
 function due(id){let {last,streak}=record(id);return !last||!streak||Date.now()>=last.time+86400000*[0,1,3,7,14][Math.min(4,streak)]}
 function rank(q){
  if (!q.trim())return [];
- const more={conditional:['生存概率','剩余寿命','死亡概率'],deferred:['延期','递延','延迟','延后','年后死亡'],force:['死亡强度','危险率','死亡密度','死亡率和死亡力'],rate:['中心死率','中心率'],balducci:['三种','插值比较','分数年龄假设','两种假设'],expectation:['完全余寿','递推'],table:['人年数'],udd:['均匀分布假设','均匀死亡','死亡均匀'],survival:['分布函数','密度函数']};
+ const more=chapter.searchTerms||{};
  q=q.trim().replace(/\$/g,'');
  return topics.map(c=>{
   let best=0;
@@ -159,12 +165,46 @@ function render(to=tab,reset=true){
  document.title=(tab==='study'?card(active).title:names[tab])+' · '+chapter.title+' · '+course.title;
  el('tabs').innerHTML=Object.entries(names).map(([k,v])=>btn(v,"render('"+k+"')",tab===k?'on':'')).join('');
  sidebar();const c=card(active);
- el('main').innerHTML=({study:studyView,path:pathView,chat:chatView,lesson:lessonView,quiz:quizView,review:reviewView,source:localBook?sourceView:null})[tab](c);
+ el('main').innerHTML=({study:studyView,path:pathView,chat:chatView,lesson:lessonView,quiz:quizView,bank:bankView,review:reviewView,source:localBook?sourceView:null})[tab](c);
  if(tab==='study'&&['udd','balducci','cfm'].includes(c.id))plot();
  if(tab==='chat'){let box=el('thread');box.scrollTop=box.scrollHeight}
  if(reset)window.scrollTo(0,0);
  el('tabs').querySelector('.on')?.setAttribute('aria-current','page')
 }
+function bankView(){
+ const items=BANK.filter(q=>all.includes(q.topic));
+ const options=topics.filter(c=>items.some(q=>q.topic===c.id))
+   .map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('');
+ return '<div class="topline"><span class="over">第 '+pad(chapter.number)+' 章　/　'+items.length+' 道思考题</span>'+
+   btn('随堂测验 →',"render('quiz')",'ref')+'</div><h1>章节题库</h1>'+
+   '<div class="panel bank-filter"><input type="search" id="bankSearch" aria-label="查题号或关键词" placeholder="题号或关键词" oninput="filterBank()">'+
+   '<select id="bankTopic" aria-label="筛选知识点" onchange="filterBank()"><option value="">全部知识点</option>'+options+'</select>'+
+   '<select id="bankLevel" aria-label="筛选难度" onchange="filterBank()"><option value="">全部难度</option><option>基础</option><option>进阶</option><option>挑战</option></select></div>'+
+   '<div class="stack" id="bankList" aria-live="polite">'+bankRows(items)+'</div>'
+}
+function filterBank(){
+ const find=el('bankSearch').value.trim().toLowerCase(),id=el('bankTopic').value,level=el('bankLevel').value;
+ el('bankList').innerHTML=bankRows(BANK.filter(q=>all.includes(q.topic)&&(!id||id===q.topic)&&
+   (!level||level===q.level)&&[q.id,q.question,q.kind,card(q.topic).title].join(' ').toLowerCase().includes(find)))
+}
+function bankRows(items){
+ const online=!localBook&&canAskTutor;
+ return items.map(q=>'<article class="panel bank-item"><div class="topline"><span class="over">'+esc(q.id)+'　'+esc(card(q.topic).title)+
+   '</span><span class="sub">'+esc(q.kind)+' · '+esc(q.level)+'</span></div><p>'+fmt(q.question)+'</p><div class="actions">'+
+   (online||localBook?btn(online?'带入 DeepSeek':'带入对话',"prepareQuestion('"+q.id+"')",'btn primary'):'')+
+   btn('练同一知识点',go(q.topic,'quiz'))+btn('查看知识卡',go(q.topic),'ref')+'</div></article>').join('')||
+   '<p class="note">本章没有匹配的题目。试试其他题号、难度或知识点。</p>'
+}
+async function prepareQuestion(id){
+ const q=BANK.find(item=>item.id===id);
+ if(!q||!card(q.topic)||(!localBook&&!canAskTutor))return;
+ choose(q.topic,'chat');
+ if(!localBook)await switchMode('deepseek');
+ if(tab!=='chat'||topic!==q.topic||(!localBook&&(!tutorReady||mode!=='deepseek')))return;
+ const input=el('ask');
+ if(input&&!input.value){input.value=q.question;input.focus()}
+}
+
 function conceptDetails(c){
  const {concepts,variables,units}=ONTOLOGY;
  const info=concepts[c.id],calc=info.calculator;

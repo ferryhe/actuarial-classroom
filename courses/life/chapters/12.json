@@ -1,0 +1,271 @@
+{
+  "number": 12,
+  "title": "完全连续险种的净准备金",
+  "about": "用微分方程观察准备金的瞬时变化。",
+  "stages": [
+    [
+      2,
+      "移动估值日",
+      "怎样对连续收支取条件期望？"
+    ],
+    [
+      4,
+      "追踪瞬时变化",
+      "利息、保费与死亡各贡献多少？"
+    ],
+    [
+      6,
+      "比较风险路径",
+      "终身与定期的边界有何不同？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "contloss",
+      "chapter": 12,
+      "title": "连续模型的未来损失",
+      "aliases": [
+        "完全连续",
+        "连续保费",
+        "未来损失"
+      ],
+      "needs": [],
+      "idea": "在任意时刻 $t$ 观察仍在保的人。死亡时立即给付，保费按时间连续流入，折现从估值日开始。",
+      "formula": "L_t=b_T e^{-\\delta(T-t)}-\\int_t^T\\pi_s e^{-\\delta(s-t)}ds",
+      "proof": "设 $T$ 为从签单起算的死亡时间，且 $T>t$。终身保险的死亡给付只发生一次，保费速率要对存续时间积分。",
+      "example": "不计利息，未来再生存 3 年，死亡给付 100，每年连续收 8，路径损失为 76。",
+      "pitfall": "若合同有期限，保费积分要在死亡或缴费截止时停止。",
+      "ask": "为什么指数里出现 $T-t$？",
+      "answer": "估值日是 $t$，离给付只剩 $T-t$ 年。"
+    },
+    {
+      "id": "contvalue",
+      "chapter": 12,
+      "title": "条件现值与净准备金",
+      "aliases": [
+        "条件期望",
+        "连续准备金",
+        "前瞻法"
+      ],
+      "needs": [
+        "contloss"
+      ],
+      "idea": "以时刻 $t$ 的生存者为起点，只对未来的净流出求期望。以下考虑无满期金的定期死亡险。",
+      "formula": "V(t)=\\int_t^n e^{-\\delta(s-t)}{}_{s-t}p_{x+t}(b_s\\mu_{x+s}-\\pi_s)\\,ds",
+      "proof": "未来短时间内，每名生存者预计产生 $b_s\\mu_{x+s}ds$ 的赔付并缴入 $\\pi_sds$。乘从估值日至该时刻的生存概率并折现。\n\n若用估值后的时长 $u=s-t$ 计时，缴费现值的两种写法为\n\n$$\\int_t^n \\pi_s e^{-\\delta(s-t)}{}_{s-t}p_{x+t}\\,ds=\\int_0^{n-t}\\pi_{t+u}e^{-\\delta u}{}_up_{x+t}\\,du.$$\n\n把积分下限移到 0 时，费率、折现期、生存期和上限都要随之调整。",
+      "example": "若未来给付期望现值 950，未来保费期望现值 720，准备金为 230。",
+      "pitfall": "两项都要以估值日仍生存为条件。",
+      "ask": "若有确定的满期生存金，还缺哪一项？",
+      "answer": "加上满期金额乘从当前到满期的纯生存现值。"
+    },
+    {
+      "id": "thiele",
+      "chapter": 12,
+      "title": "Thiele 微分方程",
+      "aliases": [
+        "Thiele",
+        "准备金变化率",
+        "微分方程"
+      ],
+      "needs": [
+        "contvalue"
+      ],
+      "idea": "看一小段时间，利息和保费增加资金，死亡风险消耗资金。余额决定每名生存者准备金的瞬时变化率。",
+      "formula": "V'(t)=\\delta V(t)+\\pi_t-\\mu_{x+t}[b_t-V(t)]",
+      "proof": "在长度 $dt$ 内，每份在保责任获得利息与保费。死亡概率约为 $\\mu dt$，每次死亡支付 $b_t$ 并释放 $V(t)$。净变化除以 $dt$ 取极限。",
+      "example": "若 $V=200,b=1000,\\delta=0.03,\\pi=20,\\mu=0.01$，则变化率为 $6+20-8=18$ 元每年。",
+      "pitfall": "死亡成本按风险净额计算。$b_t,V(t)$ 的单位为元，$\\delta,\\mu_{x+t}$ 的单位为年⁻¹，$\\pi_t,V'(t)$ 的单位为元/年。验算时把死亡成本移回左边，核对变化率加死亡成本是否等于利息加保费。",
+      "ask": "若 $b_t=V(t)$，死亡项为何消失？",
+      "answer": "赔款恰好等于释放的准备金，不产生额外资金需求。"
+    },
+    {
+      "id": "varyingflow",
+      "chapter": 12,
+      "title": "随时间变化的保额",
+      "aliases": [
+        "变额保额",
+        "连续年金",
+        "剩余期限"
+      ],
+      "needs": [
+        "thiele"
+      ],
+      "idea": "若死亡给付等于余下若干年收入的现值，死亡越晚，需要替代的收入期越短。",
+      "formula": "b_s=c\\frac{1-e^{-\\delta(n-s)}}{\\delta},\\quad s<n",
+      "proof": "假定身故后按年速率 $c$ 连续补偿至 $n$。将这段确定现金流折回死亡时刻，得到保险金额。",
+      "example": "利息力 5%，还剩两年，每年补偿 1000，死亡时保额约为 $1000(1-e^{-0.1})/0.05=1903.25$。",
+      "pitfall": "先折到死亡时，再折到估值日，不能重复折现。",
+      "ask": "利息力为零时怎样求保额？",
+      "answer": "直接取剩余年数乘每年补偿速率。"
+    },
+    {
+      "id": "contwhole",
+      "chapter": 12,
+      "title": "连续终身寿险的准备金",
+      "aliases": [
+        "连续终身寿险",
+        "保费差法",
+        "终身准备金"
+      ],
+      "needs": [
+        "contvalue"
+      ],
+      "idea": "活到 $t$ 时，给付和缴费的时间都从到达年龄重新起算，缴费速率仍按原合同。",
+      "formula": "V(t)=\\bar A_{x+t}-\\bar P_x\\bar a_{x+t}",
+      "proof": "单位终身险中，死亡即付的精算现值减去原保费率乘连续年金。若按到达年龄重新报价，也可写成两种费率之差乘剩余年金。",
+      "example": "当前保险现值 0.55，年金现值 15，原费率 0.02，准备金为 0.25。",
+      "pitfall": "连续模型不能直接套用年初离散缴费的年金。",
+      "ask": "若死亡力始终为同一常数且按该基础签单呢？",
+      "answer": "各年龄的单位均衡保费率相同，终身缴费时净准备金恒为零。"
+    },
+    {
+      "id": "timing",
+      "chapter": 12,
+      "title": "死亡力路径与边界",
+      "aliases": [
+        "死亡力曲线",
+        "定期寿险",
+        "边界条件"
+      ],
+      "needs": [
+        "thiele"
+      ],
+      "idea": "比较不同死亡力曲线时，先区分估值日前后的风险。累计死亡力决定生存概率，给付现值还受死亡发生时间影响。",
+      "formula": "{}_{s-t}p_{x+t}=\\exp\\left(-\\int_t^s\\mu_{x+u}\\,du\\right)",
+      "proof": "把瞬时死亡力逐段积分，再取负指数。无满期金的定期险在期限末责任消失，可从 $V(n)=0$ 往回推。\n\n对 $e^{-\\delta s}{}_sp_x$ 求导再从 0 积到 $n$，即得单位定期死亡险的核对式。\n\n$$\\bar A^D_{x:n}=1-\\delta\\bar a_{x:n}-v^n{}_np_x.$$\n\n若死亡力为零，年金项乘以利息力恰为 $1-v^n$，死亡给付现值随之归零。",
+      "example": "未来两年死亡力依次为 0.01 和 0.03，两年生存率为 $e^{-0.04}\\approx0.96079$。",
+      "pitfall": "对调两段死亡力，期末生存率相同，期内生存率和折现给付可不同。",
+      "ask": "为什么只比较两条曲线的总面积还不够？",
+      "answer": "总面积只确定终点生存率，较早的死亡会改变给付时间和后续保费。"
+    }
+  ],
+  "concepts": {
+    "contloss": {
+      "english": "Continuous prospective loss",
+      "variables": [
+        "lt",
+        "bt",
+        "pit",
+        "delta",
+        "t",
+        "death"
+      ],
+      "unit": "money",
+      "condition": "终身死亡即付且连续缴费，T为从签单算的死亡时刻",
+      "boundary": "仅计估值后现金流，定期保障须截断并判断是否给付",
+      "timeline": "从t至死亡，折现长度为时间差",
+      "related": [
+        "future",
+        "instant"
+      ]
+    },
+    "contvalue": {
+      "english": "Continuous reserve",
+      "variables": [
+        "vt",
+        "bt",
+        "pit",
+        "mu",
+        "tp",
+        "delta"
+      ],
+      "unit": "money",
+      "condition": "有限期内死亡即付，连续缴费，无满期金",
+      "boundary": "有满期给付要另加生存现值项，生存条件从估值时刻开始",
+      "timeline": "从t积到期满n",
+      "related": [
+        "reserve",
+        "instant"
+      ]
+    },
+    "thiele": {
+      "english": "Thiele differential equation",
+      "variables": [
+        "vt",
+        "slope",
+        "delta",
+        "pit",
+        "mu",
+        "bt",
+        "cost"
+      ],
+      "unit": "annual",
+      "condition": "连续缴费，死亡即付，在可微区间按净收支平衡",
+      "boundary": "保额小于准备金时风险净额为负；导数为零只表示该时刻水平，不代表整条路径恒定",
+      "timeline": "瞬时变化率按年计，解整条曲线另需边界",
+      "related": [
+        "risk",
+        "recursion",
+        "force",
+        "instant"
+      ],
+      "calculator": {
+        "unit": "annual",
+        "places": 2
+      },
+      "terms": [
+        "Thiele",
+        "蒂勒方程"
+      ]
+    },
+    "varyingflow": {
+      "english": "Time-varying benefit",
+      "variables": [
+        "bt",
+        "income",
+        "delta",
+        "n"
+      ],
+      "unit": "money",
+      "condition": "将剩余期限连续收入折至死亡时刻",
+      "boundary": "零利息力取极限为年收入率乘剩余年数，期满后无给付",
+      "timeline": "死亡时先定额，再折至估值时刻",
+      "related": [
+        "varying",
+        "continuous"
+      ]
+    },
+    "contwhole": {
+      "english": "Continuous whole life reserve",
+      "variables": [
+        "vt",
+        "barA",
+        "flow",
+        "abar"
+      ],
+      "unit": "money",
+      "condition": "单位保额，终身连续保费，现值有限",
+      "boundary": "沿用签单时保费率，不能套用有限期满零准备金条件",
+      "timeline": "在时刻t按到达年龄估值",
+      "related": [
+        "flowpremium",
+        "whole"
+      ],
+      "terms": [
+        "连续终身寿险准备金"
+      ]
+    },
+    "timing": {
+      "english": "Mortality path and boundary",
+      "variables": [
+        "mu",
+        "haz",
+        "tp",
+        "delta",
+        "bt"
+      ],
+      "unit": "prob",
+      "condition": "区间生存概率由累计死亡力决定",
+      "boundary": "固定保额、零利息力时同累计死亡力给出相同期望给付；有折现时仅凭终点生存概率不足。终点相同、利息力为正时，累计死亡力曲线始终不低且在一段区间更高的一组，定额即付的期望现值更大",
+      "timeline": "先分段积分，区分终点生存和过程给付",
+      "related": [
+        "force",
+        "instant",
+        "cfm"
+      ],
+      "terms": [
+        "死亡力路径"
+      ]
+    }
+  }
+}

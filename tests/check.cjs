@@ -28,6 +28,25 @@ for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
   vm.runInContext(src,env,{filename:m[1]})
 }
 assert.equal((element('main').innerHTML.match(/class="chapter-tile/g)||[]).length,8);
+const bank=run('BANK');
+assert.equal(bank.length,56);
+assert.equal(new Set(bank.map(q=>q.id)).size,bank.length);
+for(const item of bank){
+  assert.deepEqual(Object.keys(item).sort(),['id','kind','level','question','topic']);
+  location.hash='#bank/'+item.topic;
+  run('openRoute()');
+  const view=element('main').innerHTML;
+  assert(view.includes(item.id)&&view.includes(env.fmt(item.question)),item.id);
+  assert(!view.includes('带入 DeepSeek'));
+  assert.equal((view.match(/class="panel bank-item"/g)||[]).length,bank.filter(q=>env.chapterOf(q.topic).ch===env.chapterOf(item.topic).ch).length);
+  element('bankSearch').value=item.id.toLowerCase();
+  element('bankTopic').value=item.topic;
+  element('bankLevel').value=item.level;
+  env.filterBank();
+  assert.equal((element('bankList').innerHTML.match(/class="panel bank-item"/g)||[]).length,1);
+}
+location.hash='';
+run('openRoute()');
 const storage=new Map();
 env.localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)};
 const navigateTo=hash=>{location.hash=hash;run('openRoute()')};
@@ -186,6 +205,16 @@ function tutorFixture(origin){
   return {calls,ask,fixture,html:()=>element('main').innerHTML};
 }
 async function testTutor(){
+  const fill=tutorFixture('https://classroom.aiactuary.cn');
+  element('ask').value='';
+  await fill.fixture.prepareQuestion('B01');
+  assert.equal(fill.calls.length,1);
+  assert.equal(fill.calls[0].url,'/api/classroom/status');
+  const prompt=bank.find(q=>q.id==='B01').question;
+  assert.equal(element('ask').value,prompt);
+  await fill.ask(prompt);
+  assert.deepEqual(JSON.parse(fill.calls[1].options.body),{topic:'deferred',question:prompt,history:[]});
+  console.log('Passed: 56 public questions, chapter filters and explicit tutor submission.');
   assert(index.includes("connect-src 'self'"));
   for(const origin of ['null','https://example.org','http://classroom.aiactuary.cn']){
     const {calls,fixture,html}=tutorFixture(origin);

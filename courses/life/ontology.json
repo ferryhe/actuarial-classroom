@@ -1,0 +1,821 @@
+{
+  "version": 1,
+  "course": "life",
+  "units": {
+    "prob": "概率（无量纲）",
+    "factor": "无量纲",
+    "year": "年",
+    "rate": "年⁻¹",
+    "people": "人",
+    "exposure": "人年",
+    "money": "元",
+    "variance": "元²",
+    "annual": "元/年",
+    "period": "元/期",
+    "count": "次",
+    "frequency": "次/年",
+    "moments": "一阶为年，二阶为年²",
+    "policies": "张"
+  },
+  "variables": {
+    "age": {
+      "symbol": "x",
+      "name": "到达年龄",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "t": {
+      "symbol": "t",
+      "name": "持续时间",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "n": {
+      "symbol": "n",
+      "name": "保险或观察期限",
+      "unit": "year",
+      "domain": "正值，逐年求和时为整数"
+    },
+    "k": {
+      "symbol": "k",
+      "name": "已过的整年数",
+      "unit": "year",
+      "domain": "非负整数，时刻k是第k+1个保单年度初"
+    },
+    "u": {
+      "symbol": "u",
+      "name": "等待期",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "offset": {
+      "symbol": "r",
+      "name": "年内起点",
+      "unit": "year",
+      "domain": "0至1之间"
+    },
+    "X": {
+      "symbol": "X",
+      "name": "出生起寿命",
+      "unit": "year",
+      "domain": "非负随机量"
+    },
+    "T": {
+      "symbol": "T(x)",
+      "name": "年龄x的余寿",
+      "unit": "year",
+      "domain": "条件为已生存至x"
+    },
+    "Tx": {
+      "symbol": "T_x",
+      "name": "余寿",
+      "unit": "year",
+      "domain": "非负随机量"
+    },
+    "K": {
+      "symbol": "K_x",
+      "name": "整年余寿",
+      "unit": "year",
+      "domain": "余寿向下取整"
+    },
+    "s": {
+      "symbol": "s(t)",
+      "name": "生存函数",
+      "unit": "prob",
+      "domain": "非增，取值在0至1之间"
+    },
+    "f": {
+      "symbol": "f_X(t)",
+      "name": "寿命密度",
+      "unit": "rate",
+      "domain": "非负，总积分为1"
+    },
+    "mu": {
+      "symbol": "\\mu",
+      "name": "死亡力",
+      "unit": "rate",
+      "domain": "非负，瞬时强度可大于1"
+    },
+    "haz": {
+      "symbol": "H",
+      "name": "累计死亡力",
+      "unit": "factor",
+      "domain": "区间死亡力的积分，非负"
+    },
+    "omega": {
+      "symbol": "w",
+      "name": "极限年龄",
+      "unit": "year",
+      "domain": "有限寿命模型的右端点"
+    },
+    "p": {
+      "symbol": "p_x",
+      "name": "一年生存概率",
+      "unit": "prob",
+      "domain": "等于1减同年度死亡概率"
+    },
+    "q": {
+      "symbol": "q_x",
+      "name": "一年死亡概率",
+      "unit": "prob",
+      "domain": "包含0和1两个端点"
+    },
+    "tp": {
+      "symbol": "{}_tp_x",
+      "name": "条件生存概率",
+      "unit": "prob",
+      "domain": "从x岁再生存t年，零时为1"
+    },
+    "tq": {
+      "symbol": "{}_tq_x",
+      "name": "条件死亡概率",
+      "unit": "prob",
+      "domain": "在随后t年内死亡，零时为0"
+    },
+    "defer": {
+      "symbol": "{}_{u\\mid{}t}q_x",
+      "name": "延期死亡概率",
+      "unit": "prob",
+      "domain": "从当前看，先活过u年再于t年内死亡"
+    },
+    "e": {
+      "symbol": "e_x",
+      "name": "整年平均余寿",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "ec": {
+      "symbol": "\\overset{\\circ}{e}_x",
+      "name": "完整平均余寿",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "l": {
+      "symbol": "l_x",
+      "name": "表定生存人数",
+      "unit": "people",
+      "domain": "非负，可为期望人数"
+    },
+    "d": {
+      "symbol": "{}_td_x",
+      "name": "区间死亡人数",
+      "unit": "people",
+      "domain": "介于0和期初人数之间"
+    },
+    "group": {
+      "symbol": "\\mathcal{L}(x)",
+      "name": "实际生存人数",
+      "unit": "people",
+      "domain": "非负整数随机量"
+    },
+    "L": {
+      "symbol": "{}_tL_x",
+      "name": "区间生存人年",
+      "unit": "exposure",
+      "domain": "区间生存人数的积分"
+    },
+    "total": {
+      "symbol": "T_x",
+      "name": "总生存人年",
+      "unit": "exposure",
+      "domain": "从x岁至极限年龄累计"
+    },
+    "mx": {
+      "symbol": "{}_nm_x",
+      "name": "中心死亡率",
+      "unit": "rate",
+      "domain": "死亡人数除以正的暴露人年"
+    },
+    "ax": {
+      "symbol": "a(x)",
+      "name": "年内死亡者平均存活时间",
+      "unit": "year",
+      "domain": "以本年死亡为条件，介于0与1之间"
+    },
+    "sel": {
+      "symbol": "q_{[x]+r}",
+      "name": "选择死亡概率",
+      "unit": "prob",
+      "domain": "方括号标选择年龄，r是选择后年数"
+    },
+    "i": {
+      "symbol": "i",
+      "name": "年有效利率",
+      "unit": "factor",
+      "domain": "大于−1，按年计息"
+    },
+    "v": {
+      "symbol": "v",
+      "name": "年折现因子",
+      "unit": "factor",
+      "domain": "正值，等于1除以1加年有效利率"
+    },
+    "delta": {
+      "symbol": "\\delta",
+      "name": "利息力",
+      "unit": "rate",
+      "domain": "固定年利率下等于ln(1+i)"
+    },
+    "disc": {
+      "symbol": "d",
+      "name": "年有效贴现率",
+      "unit": "factor",
+      "domain": "等于1减v"
+    },
+    "pay": {
+      "symbol": "T",
+      "name": "保险给付时间",
+      "unit": "year",
+      "domain": "自签单起算，按合同取值"
+    },
+    "b": {
+      "symbol": "b",
+      "name": "死亡保险金",
+      "unit": "money",
+      "domain": "非负，按题意确定给付时点"
+    },
+    "BT": {
+      "symbol": "B_T",
+      "name": "给付额",
+      "unit": "money",
+      "domain": "按实际给付事件确定"
+    },
+    "S": {
+      "symbol": "S",
+      "name": "保额",
+      "unit": "money",
+      "domain": "非负"
+    },
+    "Z": {
+      "symbol": "Z",
+      "name": "给付现值",
+      "unit": "money",
+      "domain": "含生存或死亡条件的随机量"
+    },
+    "E": {
+      "symbol": "{}_nE_x",
+      "name": "单位纯生存保险现值因子",
+      "unit": "factor",
+      "domain": "折现乘生存概率"
+    },
+    "A": {
+      "symbol": "A_x",
+      "name": "单位年末付终身险精算现值",
+      "unit": "factor",
+      "domain": "按死亡年度末折现"
+    },
+    "term": {
+      "symbol": "A_{x:n}^{D}",
+      "name": "单位定期死亡险精算现值",
+      "unit": "factor",
+      "domain": "仅计期限内身故"
+    },
+    "barA": {
+      "symbol": "\\bar{A}_x",
+      "name": "单位即付终身险精算现值",
+      "unit": "factor",
+      "domain": "按死亡时刻折现"
+    },
+    "instant": {
+      "symbol": "\\bar{A}_{x:n}^{D}",
+      "name": "单位即付定期险精算现值",
+      "unit": "factor",
+      "domain": "按期限内死亡时刻折现"
+    },
+    "freq": {
+      "symbol": "m",
+      "name": "年给付频率",
+      "unit": "frequency",
+      "domain": "正整数"
+    },
+    "tau": {
+      "symbol": "\\tau",
+      "name": "分段给付时刻",
+      "unit": "year",
+      "domain": "约定小期末"
+    },
+    "wait": {
+      "symbol": "m",
+      "name": "延期年数",
+      "unit": "year",
+      "domain": "非负整数"
+    },
+    "c": {
+      "symbol": "c_j",
+      "name": "第j笔生存给付",
+      "unit": "money",
+      "domain": "在给付时仍生存才支付"
+    },
+    "Y": {
+      "symbol": "Y",
+      "name": "生存给付现值",
+      "unit": "money",
+      "domain": "随机量，包含各笔生存条件"
+    },
+    "a": {
+      "symbol": "\\ddot{a}_x",
+      "name": "单位期初终身年金因子",
+      "unit": "factor",
+      "domain": "含时刻0的一笔"
+    },
+    "due": {
+      "symbol": "\\ddot{a}_{x:n}",
+      "name": "单位期初定期年金因子",
+      "unit": "factor",
+      "domain": "首笔在时刻0"
+    },
+    "imm": {
+      "symbol": "a_{x:n}",
+      "name": "单位期末定期年金因子",
+      "unit": "factor",
+      "domain": "不含时刻0"
+    },
+    "abar": {
+      "symbol": "\\bar{a}_x",
+      "name": "连续终身年金因子",
+      "unit": "year",
+      "domain": "单位年支付率"
+    },
+    "temp": {
+      "symbol": "\\bar{a}_{x:n}",
+      "name": "连续定期年金因子",
+      "unit": "year",
+      "domain": "单位年支付率"
+    },
+    "acc": {
+      "symbol": "{}_nS_x",
+      "name": "精算终值因子",
+      "unit": "factor",
+      "domain": "纯生存现值因子的倒数"
+    },
+    "N": {
+      "symbol": "N",
+      "name": "偿还期数",
+      "unit": "count",
+      "domain": "正整数随机量"
+    },
+    "coupon": {
+      "symbol": "C_j",
+      "name": "当期票息",
+      "unit": "money",
+      "domain": "按偿还约定支付"
+    },
+    "redeem": {
+      "symbol": "R_N",
+      "name": "偿还额",
+      "unit": "money",
+      "domain": "在偿还时支付"
+    },
+    "price": {
+      "symbol": "P",
+      "name": "债券价格",
+      "unit": "money",
+      "domain": "现金流期望现值"
+    },
+    "loss": {
+      "symbol": "L",
+      "name": "签单时未来损失",
+      "unit": "money",
+      "domain": "支出现值减收入现值，可负"
+    },
+    "premium": {
+      "symbol": "P",
+      "name": "均衡净保费",
+      "unit": "period",
+      "domain": "每个约定缴费时点的金额"
+    },
+    "annY": {
+      "symbol": "Y",
+      "name": "单位保费流随机现值因子",
+      "unit": "factor",
+      "domain": "不含每期保费金额"
+    },
+    "var": {
+      "symbol": "\\sigma^2",
+      "name": "单张损失方差",
+      "unit": "variance",
+      "domain": "非负"
+    },
+    "single": {
+      "symbol": "\\Pi",
+      "name": "趸缴净保费",
+      "unit": "money",
+      "domain": "签单时一次收取"
+    },
+    "flow": {
+      "symbol": "\\bar{P}",
+      "name": "连续净保费率",
+      "unit": "annual",
+      "domain": "在保期间按年计"
+    },
+    "annual": {
+      "symbol": "P_x",
+      "name": "年净保费",
+      "unit": "annual",
+      "domain": "按年缴纳，须区分单位与整单"
+    },
+    "semi": {
+      "symbol": "P_x^*",
+      "name": "半连续年净保费",
+      "unit": "annual",
+      "domain": "每年期初在保时缴纳"
+    },
+    "G": {
+      "symbol": "G",
+      "name": "均衡毛保费",
+      "unit": "period",
+      "domain": "含费用"
+    },
+    "B": {
+      "symbol": "B",
+      "name": "给付期望现值",
+      "unit": "money",
+      "domain": "与费用、保费取同一估值时点"
+    },
+    "C": {
+      "symbol": "C",
+      "name": "费用期望现值",
+      "unit": "money",
+      "domain": "各期费用按发生条件折现后求期望"
+    },
+    "F": {
+      "symbol": "F",
+      "name": "固定费用现值",
+      "unit": "money",
+      "domain": "不随毛保费变动"
+    },
+    "af": {
+      "symbol": "\\ddot{a}",
+      "name": "缴费年金因子",
+      "unit": "factor",
+      "domain": "每期单位保费的期望现值"
+    },
+    "beta": {
+      "symbol": "\\beta",
+      "name": "按毛保费计费的比例",
+      "unit": "factor",
+      "domain": "非负，按每期实际保费计"
+    },
+    "first": {
+      "symbol": "\\beta_0",
+      "name": "首期佣金率",
+      "unit": "factor",
+      "domain": "首期毛保费的非负比例"
+    },
+    "renew": {
+      "symbol": "\\beta_r",
+      "name": "续期佣金率",
+      "unit": "factor",
+      "domain": "每笔续期毛保费的非负比例"
+    },
+    "alpha": {
+      "symbol": "\\alpha",
+      "name": "按保额计费比例",
+      "unit": "factor",
+      "domain": "非负"
+    },
+    "fixed": {
+      "symbol": "f",
+      "name": "当期固定费用",
+      "unit": "money",
+      "domain": "按发生期计"
+    },
+    "h": {
+      "symbol": "h",
+      "name": "估值时刻",
+      "unit": "year",
+      "domain": "已过整年数，条件为仍在保"
+    },
+    "future": {
+      "symbol": "L_h",
+      "name": "未来损失",
+      "unit": "money",
+      "domain": "估值时点的随机量，可负"
+    },
+    "zh": {
+      "symbol": "Z_h",
+      "name": "未来给付现值",
+      "unit": "money",
+      "domain": "折至时刻h"
+    },
+    "yh": {
+      "symbol": "Y_h",
+      "name": "未来保费现值",
+      "unit": "money",
+      "domain": "含实际保费金额"
+    },
+    "j": {
+      "symbol": "j",
+      "name": "估值后经过的整年数",
+      "unit": "year",
+      "domain": "非负整数"
+    },
+    "pi": {
+      "symbol": "\\pi_h",
+      "name": "当期保费",
+      "unit": "money",
+      "domain": "时刻h在保时收取"
+    },
+    "V": {
+      "symbol": "V_h",
+      "name": "期初准备金",
+      "unit": "money",
+      "domain": "在保条件下未来损失的期望，可负"
+    },
+    "next": {
+      "symbol": "V_{h+1}",
+      "name": "次年初准备金",
+      "unit": "money",
+      "domain": "生存分支的条件均值"
+    },
+    "R": {
+      "symbol": "R",
+      "name": "风险净额",
+      "unit": "money",
+      "domain": "死亡给付减生存准备金，可负"
+    },
+    "I": {
+      "symbol": "I",
+      "name": "年内死亡指示量",
+      "unit": "factor",
+      "domain": "死亡为1，生存为0"
+    },
+    "lambda": {
+      "symbol": "\\Lambda_h",
+      "name": "年度随机损失",
+      "unit": "money",
+      "domain": "正负取决于分支，方差单位为元²"
+    },
+    "W": {
+      "symbol": "W_h",
+      "name": "未来损失条件方差",
+      "unit": "variance",
+      "domain": "非负"
+    },
+    "vk": {
+      "symbol": "V_k",
+      "name": "时刻k准备金",
+      "unit": "money",
+      "domain": "当期缴费前，在保条件下取期望"
+    },
+    "nextk": {
+      "symbol": "V_{k+1}",
+      "name": "下一期准备金",
+      "unit": "money",
+      "domain": "生存至下一期的准备金"
+    },
+    "pk": {
+      "symbol": "P_k",
+      "name": "本期保费",
+      "unit": "money",
+      "domain": "约定本期实际缴纳的金额"
+    },
+    "limit": {
+      "symbol": "h",
+      "name": "缴费年限",
+      "unit": "year",
+      "domain": "正整数，最后缴费时刻为h−1"
+    },
+    "rem": {
+      "symbol": "r_k",
+      "name": "剩余缴费期数",
+      "unit": "count",
+      "domain": "不低于0"
+    },
+    "fund": {
+      "symbol": "F_k",
+      "name": "群体基金",
+      "unit": "money",
+      "domain": "期初缴费前的总额"
+    },
+    "nk": {
+      "symbol": "N_k",
+      "name": "在保人数",
+      "unit": "people",
+      "domain": "期初存续"
+    },
+    "dk": {
+      "symbol": "D_{k+1}",
+      "name": "本年死亡人数",
+      "unit": "people",
+      "domain": "介于0和期初在保人数之间"
+    },
+    "lt": {
+      "symbol": "L_t",
+      "name": "连续模型未来损失",
+      "unit": "money",
+      "domain": "时刻t仍生存条件下的随机量"
+    },
+    "vt": {
+      "symbol": "V(t)",
+      "name": "连续准备金",
+      "unit": "money",
+      "domain": "时刻t仍生存时未来损失的条件期望"
+    },
+    "bt": {
+      "symbol": "b_t",
+      "name": "即付身故金",
+      "unit": "money",
+      "domain": "死亡时刻由合同确定"
+    },
+    "pit": {
+      "symbol": "\\pi_t",
+      "name": "连续保费率",
+      "unit": "annual",
+      "domain": "按年计的瞬时收入率"
+    },
+    "slope": {
+      "symbol": "V'(t)",
+      "name": "准备金瞬时变化率",
+      "unit": "annual",
+      "domain": "可正、负或零"
+    },
+    "income": {
+      "symbol": "c",
+      "name": "年收入率",
+      "unit": "annual",
+      "domain": "非负"
+    },
+    "death": {
+      "name": "自签单至死亡的时间",
+      "symbol": "T",
+      "unit": "year",
+      "domain": "在估值时仍生存，死亡时刻晚于估值时刻"
+    },
+    "groupN": {
+      "name": "保单张数",
+      "symbol": "N",
+      "unit": "policies",
+      "domain": "正整数"
+    },
+    "sd": {
+      "name": "损失标准差",
+      "symbol": "\\sigma",
+      "unit": "money",
+      "domain": "非负，取损失方差的平方根"
+    },
+    "cost": {
+      "name": "瞬时死亡风险净成本率",
+      "symbol": "\\mu_{x+t}(b_t-V(t))",
+      "unit": "annual",
+      "domain": "死亡力乘当前风险净额，可正、负或零"
+    }
+  },
+  "paymentOffsets": {
+    "期初": 0,
+    "期末": 1
+  },
+  "quantities": {
+    "风险净额": "R",
+    "年末准备金": "next",
+    "准备金变化率": "slope",
+    "准备金的瞬时变化率": "slope",
+    "死亡力": "mu",
+    "利息力": "delta",
+    "年度随机损失": "lambda",
+    "未来损失": "future",
+    "方差": "W",
+    "标准差": "sd",
+    "死亡概率": "q",
+    "生存概率": "p",
+    "死亡风险净成本率": "cost",
+    "毛保费": "G",
+    "给付期望现值": "B",
+    "连续保费率": "pit",
+    "总生存人年": "total"
+  },
+  "derivations": [
+    {
+      "pair": [
+        "term",
+        "deferred"
+      ],
+      "steps": [
+        "以签单时在保为条件，第 $k+1$ 个年度内死亡要求先活过 $k$ 年。",
+        "按条件概率相乘，${}_kp_xq_{x+k}={}_kp_x-{}_{k+1}p_x$，不要求独立。",
+        "若在该年末给付 $b$ 元，该项期望现值为 $bv^{k+1}{}_kp_xq_{x+k}$ 元。"
+      ]
+    },
+    {
+      "pair": [
+        "immediate",
+        "pure"
+      ],
+      "steps": [
+        "等额定期年金的中间各笔相同。设每笔 $B>0$ 元，满期生存因子 ${}_nE_x=v^n{}_np_x$。",
+        "期初付比期末付多时刻 0 的 $B$，少时刻 $n$ 的生存给付，其签单时期望现值为 $B{}_nE_x$。",
+        "期初减期末为 $B(1-{}_nE_x)$。当 ${}_nE_x=1$ 时差额为零，只有该因子小于 1 才严格增加。"
+      ]
+    },
+    {
+      "pair": [
+        "risk",
+        "thiele"
+      ],
+      "steps": [
+        "离散模型在同一年末比较，死亡分支支付 $b$，生存分支保留 $V_{h+1}$，风险净额 $R=b-V_{h+1}$，单位元。",
+        "连续模型在时刻 $t$ 比较，风险净额为 $b_t-V(t)$ 元。乘死亡力得到 $\\mu_{x+t}[b_t-V(t)]$，单位元/年。",
+        "死亡给付低于相应准备金时，风险净额为负。死亡力为正时，减去负的成本率会增加导数，不能仅凭这一项判断准备金总趋势。"
+      ]
+    },
+    {
+      "pair": [
+        "limited",
+        "dueann"
+      ],
+      "steps": [
+        "期初限缴 $h$ 年，缴费时刻从 $0$ 到 $h-1$。在时刻 $k$ 在保、当期缴费前，剩余最多 $\\max(h-k,0)$ 笔。",
+        "若 $k<h$，首笔生存权重为 1，之后第 $j$ 年的权重为 $v^j{}_jp_{x+k}$。",
+        "当 $k=h-1$ 时，准备金为 $V_k=B_k-P$。$B_k$ 是在保条件下剩余给付的期望现值，仅扣当期保费 $P$，无需折现或再乘生存概率。若 $k\\ge h$，保费流已结束，仍要单独计算剩余给付。"
+      ]
+    },
+    {
+      "pair": [
+        "timing",
+        "instant"
+      ],
+      "steps": [
+        "对定额身故即付，令 $S(t)={}_tp_x$，则死亡密度 $f(t)=-S^\\prime(t)$，累计死亡力决定终点生存概率。",
+        "单位期望现值为 $\\int_0^n e^{-\\delta t}f(t)\\,dt$。分部积分得到 $1-e^{-\\delta n}S(n)-\\delta\\int_0^n e^{-\\delta t}S(t)\\,dt$。",
+        "终点生存率相同时，零利息力下两者相等。若利息力为正，期间生存曲线始终不高且在一段时间内更低的一组，给付期望现值更大。"
+      ]
+    },
+    {
+      "pair": [
+        "annualpremium",
+        "dueann"
+      ],
+      "steps": [
+        "每年年初仍在保才缴费，首笔权重为 1，后续权重为 $v^k{}_kp_x$。",
+        "单位缴费流的期望现值为 $\\ddot a_x$。死亡年度末定额给付 $S$ 的期望现值为 $SA_x$。",
+        "按收支平衡 $P\\ddot a_x=SA_x$ 求整单年净保费，缴费期改变时须重建分母。"
+      ]
+    },
+    {
+      "pair": [
+        "proportional",
+        "balance"
+      ],
+      "steps": [
+        "令 $a$ 表示按实际缴费时间计算的单位缴费因子，$G$ 表示每期毛保费。",
+        "每期实收保费同时扣除比例费用 $\\beta G$，全部比例费用期望现值为 $\\beta Ga$。",
+        "平衡式为 $(1-\\beta)aG=B+F$。要求扣费后因子为正，缴费可以在期初或期末，前提是因子与实际时点一致。"
+      ]
+    },
+    {
+      "pair": [
+        "inferq",
+        "recursion"
+      ],
+      "steps": [
+        "先把缴费前准备金和本期保费累积到年末，记作 $M$。",
+        "在无其他给付时 $M-V_{k+1}=q(b-V_{k+1})$。",
+        "两分支相等时若 $M=V_{k+1}$，任何 $q\\in[0,1]$ 都可行，否则无解。仅当分支有差异时才可相除并检验概率范围。"
+      ]
+    },
+    {
+      "pair": [
+        "udd",
+        "uddclaim"
+      ],
+      "steps": [
+        "同一年度内死亡均匀且年内保额固定，给定该年死亡，死亡时刻的小数部分在年内均匀分布。",
+        "即付相对年末付的平均积累因子为 $\\int_0^1e^{\\delta(1-t)}dt=i/\\delta$，其中 $\\delta=\\ln(1+i)\\ne0$。",
+        "零利率时直接取极限 1，不能把换算系数写成零除以零。"
+      ]
+    },
+    {
+      "pair": [
+        "reserve",
+        "policy"
+      ],
+      "steps": [
+        "在保且本期保费收取前，未来损失等于未来给付现值减未来保费现值。",
+        "取条件期望得到 $V_k=B_k-Pa_k^{\\mathrm{due}}$，保费沿用原合同约定。",
+        "缴清后未来保费现值为零，剩余给付责任仍可为正。"
+      ]
+    },
+    {
+      "pair": [
+        "pure",
+        "conditional"
+      ],
+      "steps": [
+        "已生存到 $x$ 岁，满期生存概率为 ${}_np_x=s(x+n)/s(x)$，要求 $s(x)>0$。",
+        "定额纯生存保险的给付现值为 $Bv^nI$，其中 $I$ 是满期生存指示量。",
+        "取期望得 $Bv^n{}_np_x$。求二阶矩时用 $I^2=I$，金额和折现因子均须平方。"
+      ]
+    },
+    {
+      "pair": [
+        "table",
+        "tablesum"
+      ],
+      "steps": [
+        "以当前正的生存人数 $l_x$ 为分母，得到 ${}_kp_x=l_{x+k}/l_x$。",
+        "每期单位期初给付折现后按生存概率加权。",
+        "对 $k=0,\\ldots,n-1$ 求和得 $\\ddot a_{x:n}=\\sum_{k=0}^{n-1}v^kl_{x+k}/l_x$。"
+      ]
+    }
+  ]
+}

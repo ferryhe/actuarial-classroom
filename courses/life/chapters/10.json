@@ -1,0 +1,306 @@
+{
+  "number": 10,
+  "title": "完全离散险种的净准备金",
+  "about": "从未来损失出发，逐年追踪保单资金。",
+  "stages": [
+    [
+      3,
+      "重置估值时点",
+      "未来还剩哪些现金流？"
+    ],
+    [
+      5,
+      "计算在保责任",
+      "相邻两年的准备金如何衔接？"
+    ],
+    [
+      7,
+      "追踪风险",
+      "死亡波动怎样影响未来损失？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "future",
+      "chapter": 10,
+      "title": "未来损失量",
+      "aliases": [
+        "未来损失",
+        "模型",
+        "保单年度",
+        "净准备金"
+      ],
+      "needs": [],
+      "idea": "站在第 $h$ 年末，只看仍然有效的保单。以这个时点为新的零点，重新计算尚未发生的收支。",
+      "formula": "L_h=Z_h-Y_h",
+      "proof": "约定估值发生在下一笔年初保费收取前。$Z_h$ 是未来给付现值，$Y_h$ 是未来净保费现值，均为随机金额。",
+      "example": "若某条路径的未来给付折现为 800，尚可收取的净保费折现为 300，则该路径损失为 500。",
+      "pitfall": "已收到的保费不属于未来收入。",
+      "ask": "若保费刚刚缴清，未来损失只剩什么？",
+      "answer": "只剩未来给付的现值，仍可能随死亡年份改变。"
+    },
+    {
+      "id": "conditionalLoss",
+      "chapter": 10,
+      "title": "存续条件与余寿",
+      "aliases": [
+        "条件概率",
+        "保单有效",
+        "整年余寿"
+      ],
+      "needs": [
+        "future"
+      ],
+      "idea": "已生存到估值日，就应在生存者中重新计算未来死亡年度的分布。",
+      "formula": "P(K_x=h+j\\mid K_x\\ge h)={}_jp_{x+h}q_{x+h+j}",
+      "proof": "把联合概率除以活到 $h$ 的概率。前 $h$ 年的生存因子约掉，后面的条件概率从到达年龄开始。",
+      "example": "1000 人中 900 人活到估值日，此后一年死亡 18 人。条件死亡率是 $18/900=0.02$。",
+      "pitfall": "分母不能沿用最初签单人数。",
+      "ask": "此处 $j=0$ 指哪一年？",
+      "answer": "估值日紧接着的第一年，即第 $h+1$ 个保单年度。"
+    },
+    {
+      "id": "pathloss",
+      "chapter": 10,
+      "title": "按死亡年度列收支",
+      "aliases": [
+        "现金流",
+        "表示法",
+        "折现指数"
+      ],
+      "needs": [
+        "conditionalLoss"
+      ],
+      "idea": "若再活过 $j$ 个完整年度后死亡，死亡年度末给付。先沿这一条路径清点会收到几笔年初保费。",
+      "formula": "L_h=b_{h+j+1}v^{j+1}-\\sum_{r=0}^{j}\\pi_{h+r}v^r",
+      "proof": "假定无生存给付，缴清后的保费记为零。第一笔保费就在估值时刻，最后一笔在死亡年度开始时收，赔款再晚一年付。",
+      "example": "若下一年内死亡，年末赔款 100，$v=0.95$，当期保费 8，则该路径损失为 87。",
+      "pitfall": "付款时点和死亡年度编号相差一个折现期。",
+      "ask": "若 $j=2$ 且仍在缴费期，会收几笔？",
+      "answer": "在相对时点 0、1、2 共收三笔。"
+    },
+    {
+      "id": "reserve",
+      "chapter": 10,
+      "title": "准备金的前瞻定义",
+      "aliases": [
+        "前瞻法",
+        "责任准备金",
+        "条件期望",
+        "V_h"
+      ],
+      "needs": [
+        "conditionalLoss",
+        "pathloss"
+      ],
+      "idea": "未来损失是随机量。对估值时仍生存的保单取条件期望，就得到每张有效保单的净准备金。",
+      "formula": "V_h=E[L_h\\mid K_x\\ge h]",
+      "proof": "将期望拆成未来给付的精算现值减未来净保费的精算现值。两项都用同一估值日和生存条件。",
+      "example": "未来两种损失为 600 和 100，条件概率分别为 0.2、0.8，准备金为 200。",
+      "pitfall": "签单时净保费满足平衡，不意味着每个时点准备金都为零。",
+      "ask": "按同一净保费基础，签单收首期保费前 $V_0$ 是多少？",
+      "answer": "平衡准则使签单损失期望为零，故为零。"
+    },
+    {
+      "id": "recursion",
+      "chapter": 10,
+      "title": "准备金逐年递推",
+      "aliases": [
+        "递推公式",
+        "资金平衡",
+        "年初",
+        "年末"
+      ],
+      "needs": [
+        "reserve"
+      ],
+      "idea": "年初准备金加上当期保费，一起生息一年。年末一部分用于死亡赔款，另一部分留给生存者。",
+      "formula": "(V_h+\\pi_h)(1+i)=q b+pV_{h+1}",
+      "proof": "这里 $q=q_{x+h}$，$p=1-q$。无额外生存给付时，两种年末资金用途按发生概率加权。",
+      "example": "年初共有 100，利率 5%，死亡率 0.1，死亡赔款 600，则下年准备金为 $(105-60)/0.9=50$。",
+      "pitfall": "按生存保单计算时要除以生存率。",
+      "ask": "如果已知下一年准备金，怎样往前算？",
+      "answer": "把年末两项加权折现，再扣年初保费。"
+    },
+    {
+      "id": "risk",
+      "chapter": 10,
+      "title": "风险净额与年度损失",
+      "aliases": [
+        "风险保额",
+        "风险净额",
+        "资金变化",
+        "自留"
+      ],
+      "needs": [
+        "recursion"
+      ],
+      "idea": "发生死亡时需要赔付，但也无须再为此人保留下年准备金。二者之差决定这一年的死亡风险暴露。",
+      "formula": "R=b-V_{h+1},\\qquad \\Lambda_h=vR(I-q)",
+      "proof": "令 $I$ 为本年死亡指示变量。实际年末支出为 $V_{h+1}+RI$，减去其期望再折现，得到年度随机损失。\n\n死亡指示变量的方差是 $qp$，所以年度损失的方差为 $v^2R^2qp$。即使风险净额为负，方差也非负。",
+      "example": "保额 1000，下年准备金 400，风险净额 600。若死亡率 1%，平均风险成本在年末为 6。",
+      "pitfall": "风险净额要用对应年末的生存责任。",
+      "ask": "若死亡赔款恰好等于生存责任，会怎样？",
+      "answer": "两种路径资金需求相同，本年度死亡波动项为零。"
+    },
+    {
+      "id": "hatten",
+      "chapter": 10,
+      "title": "Hattendorff 方差分解",
+      "aliases": [
+        "Hattendorff",
+        "未来损失方差",
+        "年度方差"
+      ],
+      "needs": [
+        "risk"
+      ],
+      "idea": "先分出本年因死亡产生的波动，再考虑生存到下一年后仍然面对的风险。",
+      "formula": "W_h=v^2[q p(b-V_{h+1})^2+pW_{h+1}]",
+      "proof": "设 $W_h$ 为年初在保条件下的未来损失方差，$D$ 表示本年是否死亡。全方差公式把总方差分成两项。\n\n$$W_h=\\operatorname{Var}(E[L_h\\mid D])+E[\\operatorname{Var}(L_h\\mid D)].$$\n\n组间方差来自死亡与生存两组条件均值之差 $v(b-V_{h+1})$，为 $qpv^2(b-V_{h+1})^2$。组内方差的期望为 $q\\cdot0+pv^2W_{h+1}$，因为死亡组的给付已确定，只有生存组仍有未来风险。\n\n若各单独立，第 $j$ 份保单的给付与净保费都按基准的 $c_j$ 倍缩放，设相应基准方差为 $W_j$。组合损失 $S$ 的方差和正态近似下的 95% 资金为\n\n$$\\operatorname{Var}(S)=\\sum_j c_j^2 W_j,\\qquad u\\approx E[S]+1.645\\sqrt{\\operatorname{Var}(S)}.$$\n\n这里要求 $P(S\\le u)\\approx0.95$。若两份独立保单的倍数是 1 和 3，基准方差同为 25 元平方，组合方差是 250 元平方。",
+      "example": "若只剩一年，$v=0.9,q=0.2$，风险净额 100，下一年无风险，则方差为 1296。",
+      "pitfall": "死亡可发生在年内任一时刻，年末是约定的给付时点。方差的折现因子要平方，继续在保的概率只乘一次。",
+      "ask": "风险净额加倍，其他量不变，本年方差项如何变化？",
+      "answer": "本年项变为四倍，未来项不随之平方。"
+    }
+  ],
+  "concepts": {
+    "future": {
+      "english": "Prospective loss",
+      "variables": [
+        "future",
+        "zh",
+        "yh",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "以估值时仍在保为条件",
+      "boundary": "保费现值包含保费金额，损失随机，准备金取条件期望",
+      "timeline": "时刻h收取本期保费前",
+      "related": [
+        "balance",
+        "contloss"
+      ]
+    },
+    "conditionalLoss": {
+      "english": "Survival conditioning",
+      "variables": [
+        "K",
+        "h",
+        "j",
+        "tp",
+        "q"
+      ],
+      "unit": "prob",
+      "condition": "已活过h年，条件事件概率为正",
+      "boundary": "从到达年龄计算，不重复乘过去生存概率",
+      "timeline": "第h+j+1年度内死亡",
+      "related": [
+        "conditional"
+      ]
+    },
+    "pathloss": {
+      "english": "Loss by year of death",
+      "variables": [
+        "future",
+        "b",
+        "v",
+        "j",
+        "pi",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "当年年初在保缴费，死亡年末给付",
+      "boundary": "死亡年度初仍缴费，若已停缴则当期保费为零",
+      "timeline": "折现原点为h，死亡给付折j+1年",
+      "related": [
+        "term",
+        "limited"
+      ]
+    },
+    "reserve": {
+      "english": "Prospective reserve",
+      "variables": [
+        "V",
+        "future",
+        "K",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "在保条件下未来损失可积",
+      "boundary": "准备金为条件均值，不能当作每条路径的未来损失",
+      "timeline": "本期缴费前，包含本期应缴保费",
+      "related": [
+        "policy",
+        "contvalue"
+      ]
+    },
+    "recursion": {
+      "english": "Reserve recursion",
+      "variables": [
+        "V",
+        "pi",
+        "i",
+        "q",
+        "b",
+        "p",
+        "next"
+      ],
+      "unit": "money",
+      "condition": "年初收保费，年末死亡给付或转入下一期准备金",
+      "boundary": "死亡和生存分支互斥，另有生存给付时须调整",
+      "timeline": "先收保费再计息，到年末分支",
+      "related": [
+        "inferq",
+        "thiele"
+      ]
+    },
+    "risk": {
+      "english": "Net amount at risk",
+      "variables": [
+        "R",
+        "b",
+        "next",
+        "lambda",
+        "I",
+        "q",
+        "v"
+      ],
+      "unit": "money",
+      "condition": "同一年末比较死亡与生存分支",
+      "boundary": "风险净额和年度损失均可为负且单位元；方差为非负的元²，计算方差时风险净额和折现因子都要平方",
+      "timeline": "风险净额在年末比较，年度损失折回年初",
+      "related": [
+        "inferq",
+        "thiele"
+      ]
+    },
+    "hatten": {
+      "english": "Hattendorff variance decomposition",
+      "variables": [
+        "W",
+        "R",
+        "q",
+        "p",
+        "next",
+        "v",
+        "b"
+      ],
+      "unit": "variance",
+      "condition": "给定年初在保，死亡分支给付确定",
+      "boundary": "风险净额为零仅消去组间项，生存分支可能仍有组内方差。若组内方差为零，组间项仍取决于两组条件均值之差",
+      "timeline": "年末方差乘折现因子的平方回年初",
+      "related": [
+        "pooling"
+      ],
+      "calculator": {
+        "unit": "variance",
+        "places": 2
+      },
+      "terms": [
+        "Hattendorff",
+        "哈特多夫"
+      ]
+    }
+  }
+}

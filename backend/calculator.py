@@ -1,0 +1,300 @@
+"""Exact actuarial calculations and independent checks."""
+from decimal import Decimal
+from fractions import Fraction
+import re
+
+from .course import DIGITS, HINT, bundled_cards
+
+
+NUMBER = r"(?:\d{1,12}(?:\.\d{1,10})?|\.\d{1,10})%?(?![\d.%万亿千])"
+
+
+def number(token):
+    if token in DIGITS:
+        return Fraction(DIGITS.index(token))
+    return Fraction(token.rstrip("%")) / (100 if token.endswith("%") else 1)
+
+
+def exact(value):
+    """Use a fraction if a short decimal would make an equality false."""
+    value = Fraction(value)
+    if 10**8 % value.denominator:
+        return rf"\frac{{{value.numerator}}}{{{value.denominator}}}"
+    return format(Decimal(value.numerator) / Decimal(value.denominator), "f")
+
+
+def verified(value, left, right, steps, check, *, conclusion):
+    if left != right:
+        raise ArithmeticError("Independent calculation failed")
+    return value, steps, check, conclusion
+
+
+def display(value, unit, steps, check, places, conclusion):
+    # Round only the displayed result. Both sides above are exact fractions.
+    value = Fraction(value)
+    scale = 10**places
+    scaled = (abs(value.numerator) * scale * 2 + value.denominator) // (2 * value.denominator)
+    rounded = Decimal(-scaled if value < 0 else scaled).scaleb(-places)
+    return {"result": format(rounded, "f"), "unit": unit, "steps": steps, "check": check,
+            "conclusion": conclusion}
+
+
+def calculate(topic, question, card=None):
+    """Recognize explicit actuarial inputs. Unsupported or ambiguous cases stay unverified."""
+    if card is None:
+        card = bundled_cards().get(topic)
+    if not card or card["id"] != topic or "calculator" not in card or HINT.search(question):
+        return None
+    rule = card["calculator"]
+    s = re.sub(r"\s+", "", question).translate(str.maketrans("％，。", "%,；"))
+    s = s.replace("年度末", "年末").replace("年度初", "年初")
+    if re.search(r"提示|不要解|不要算|(?:不[给要]|先不|勿|暂不).*?(?:答案|结果)|只[讲给]|仅给|只解释|不求|不算|"
+                 r"无需计算|(?<!分)别[给算]|思路就|出题|出一道|变式|判断对错|不考虑死亡|不要直接|不直接", s):
+        return None
+    used = set()
+
+    def read(label, pattern=NUMBER):
+        matches = list(re.finditer(r"(?:" + label + r")(?:分别|均)?(?:为|是|=|：|:)?(" + pattern + ")", s, re.I))
+        if len(matches) != 1:
+            raise ValueError
+        match = matches[0]
+        used.update(range(*match.span(1)))
+        return match[1]
+
+    def get(label, *, prob=False, rate=False):
+        token = read(label)
+        value = number(token)
+        if (prob and value > 1) or (not (prob or rate) and token.endswith("%")):
+            raise ValueError
+        return value
+
+    def require(condition):
+        if not condition:
+            raise ValueError
+
+    def discount():
+        if re.search(r"折现因子|贴现因子|(?i:\bv\b|v[为是=])", s):
+            v = get(r"(?:折现因子|贴现因子)v?|v")
+            require(0 < v <= 1)
+            return v
+        return 1 / (1 + get(r"年(?:有效)?利率|i", rate=True))
+
+    def solve():
+        if topic == "udd":
+            require(not re.search("恒定死亡力|常数死亡力|巴尔杜奇|死亡力恒定|CFM|Balducci|非均匀|不均匀", s, re.I))
+            q = get(r"年(?:度)?死亡(?:概率|率)|q_?x", prob=True)
+            require(rule["bounds"][0] <= q <= rule["bounds"][1])
+            if "半年生存概率" in s and not re.search("已活|已生存|后半年|死亡力", s):
+                prob = 1 - q / 2
+                return verified(prob, prob, (1 + (1 - q)) / 2,
+                                rf"$q_x={exact(q)}$，${{}}_{{0.5}}p_x=1-q_x/2={exact(prob)}$。",
+                                rf"线性插值取两端均值 $(1+{exact(1-q)})/2={exact(prob)}$。",
+                                conclusion="死亡均匀分布时，半年死亡概率是全年死亡概率的一半，半年生存概率为其补数。")
+            offsets = list(re.finditer(r"x\+(" + NUMBER + r")岁?", s, re.I))
+            require(len(offsets) == 2 and "死亡" in s[offsets[1].end():] and "生存概率" not in s)
+            a, b = [number(m[1]) for m in offsets]
+            for m in offsets:
+                used.update(range(*m.span(1)))
+            require(0 <= a < b <= 1 and 1-a*q > 0)
+            start, end = 1-a*q, 1-b*q
+            result = (start-end)/start
+            return verified(result, result*start, (b-a)*q,
+                rf"令 $l_x=1$，$q_x={exact(q)}$。按 UDD 假设，年内生存人数线性减少，累计死亡人数线性增加。" "\n"
+                rf"$l_{{x+{exact(a)}}}={exact(start)}$，$l_{{x+{exact(b)}}}={exact(end)}$。" "\n"
+                rf"${{}}_{{{exact(b-a)}}}q_{{x+{exact(a)}}}=\frac{{{exact(start)}-{exact(end)}}}{{{exact(start)}}}={exact(result)}$。",
+                rf"条件概率乘起点生存比例，${exact(result)}\times {exact(start)}={exact((b-a)*q)}$，"
+                rf"与区间长度乘全年死亡概率 ${exact(b-a)}\times {exact(q)}$ 相同。",
+                conclusion="已生存到区间起点，条件死亡概率应以起点生存人数为分母。"
+                           rf"按年初人数归一化后，分子为 ${exact(start-end)}$，分母为 ${exact(start)}$。")
+
+        if topic in ("term", "dueann"):
+            term = topic == "term"
+            n = int(number(read(r"(?<![第\d十])", r"(?:10|[1-9一二三四五六七八九十两])(?=年期)").replace("两", "二")))
+            require(rule["years"][0] <= n <= rule["years"][1] and not re.search("递增|递减|延期|即付|期末年金|两全|生死合险|方差|净保费|求.*终值", s))
+            require(("死亡" in s and "年末" in s) if term else ("期初" in s and "年金" in s))
+            amount = get(r"保额|保险金额" if term else r"每(?:次|期|年)(?:生存)?(?:领取|给付|支付|领)")
+            v = discount()
+            rate = "死亡" if term else "生存"
+            seq = read(rate + r"(?:概率|率)", NUMBER + r"(?:(?:、|,|和|与|及)" + NUMBER + r")*")
+            probs = [number(t) for t in re.split("[、,和与及]", seq)]
+            require(len(probs) == (n if term else n-1) and all(0 <= p <= 1 for p in probs))
+            alive = Fraction(1)
+            terms = []
+            if term:
+                for k, q in enumerate(probs):
+                    terms.append(amount * v**(k+1) * alive * q)
+                    alive *= 1-q
+                back = Fraction(0)
+                for q in reversed(probs):
+                    back = v*(amount*q+(1-q)*back)
+                formula = rf"$B\sum_{{k=0}}^{{{n-1}}}v^{{k+1}}{{}}_kp_x q_{{x+k}}$"
+                recursion = r"$R_n=0$，$R_k=v[Bq_{x+k}+p_{x+k}R_{k+1}]$"
+                times = f"第 1 至 {n} 年末"
+                conclusion = (rf"签单时已在保，首年死亡给付的概率就是 $q_x={exact(probs[0])}$。"
+                              "从第二年起，先计入生存至该年初的概率，再乘该年条件死亡概率。"
+                              "各笔给付按死亡年度末折现，满期生存不给付。")
+            else:
+                terms.append(amount)
+                for k, p in enumerate(probs, 1):
+                    alive *= p
+                    terms.append(amount*v**k*alive)
+                back = amount
+                for p in reversed(probs):
+                    back = amount + v*p*back
+                formula = rf"$B\sum_{{k=0}}^{{{n-1}}}v^k{{}}_kp_x$"
+                recursion = r"$R_{n-1}=B$，$R_k=B+vp_{x+k}R_{k+1}$"
+                times = f"时刻 0 至 {n-1}（第 1 至第 {n} 个保单年度初）"
+                conclusion = (rf"首笔在签单时给付，无需折现。末笔在时刻 ${n-1}$ 给付，"
+                              rf"须连续生存 {n-1} 年，累计生存概率为 ${exact(alive)}$。")
+            total = sum(terms)
+            steps = (rf"$B={exact(amount)}$ 元，$v={exact(v)}$。逐年条件{rate}概率为 "
+                     + "、".join(exact(p) for p in probs) + "。\n签单时期望现值为 " + formula
+                     + f"。\n{times}的各项现值贡献（元）\n" + " ＋ ".join(f"${exact(x)}$" for x in terms)
+                     + f" ＝ ${exact(total)}$。")
+            return verified(total, total, back, steps,
+                            f"从最后一年倒推，{recursion}，得到 $R_0={exact(back)}$ 元，与逐项求和相同。",
+                            conclusion=conclusion)
+
+        if topic == "annualpremium":
+            require("终身" in s and "年初" in s and "年末" in s and not re.search("限缴|限期|递增|递减|即付|费用", s))
+            require(re.search(r"(各年龄|每年|各年|恒定).{0,6}死亡|死亡(?:概率|率).{0,10}(恒定|相同|不变)", s))
+            benefit = get(r"保额|保险金额")
+            i = get(r"年(?:有效)?利率|i", rate=True)
+            q = get(r"年(?:度)?死亡(?:概率|率)|q_?x", prob=True)
+            require(0 < q <= 1 and benefit > 0)
+            v = 1/(1+i)
+            r = v*(1-q)
+            insurance, annuity = v*q/(1-r), 1/(1-r)
+            premium = benefit*insurance/annuity
+            return verified(premium, premium*(1+i), benefit*q,
+                rf"保额 $S={exact(benefit)}$ 元，$i={exact(i)}$，各年龄的年死亡概率恒为 $q={exact(q)}$。" "\n"
+                rf"比较相邻保单年度，均须先生存至该年年初。下一年两项期望现值都多乘一年生存概率和折现因子，公比为 $r=v(1-q)={exact(r)}$。" "\n"
+                rf"单位给付现值 $A_x=\sum_{{k=0}}^\infty vqr^k=\frac{{vq}}{{1-r}}={exact(insurance)}$。" "\n"
+                rf"期初年金 $\ddot a_x=\sum_{{k=0}}^\infty r^k=\frac{{1}}{{1-r}}={exact(annuity)}$。" "\n"
+                rf"整份保单年净保费 $P=SA_x/\ddot a_x={exact(premium)}$ 元。",
+                "以年初在保为条件，保费已收，只有死亡给付需要按死亡概率加权。" "\n"
+                rf"按未舍入保费验算一年收支，年末保费积累值 $P(1+i)={exact(premium*(1+i))}$ 元，"
+                rf"当年期望死亡给付 $Sq={exact(benefit*q)}$ 元。",
+                conclusion=r"在本题恒定年死亡概率、年初缴费和死亡年末给付的条件下，约去两列共有的 $1/(1-r)$，"
+                           rf"整单年净保费为 $P=Svq=\frac{{Sq}}{{1+i}}={exact(premium)}$ 元。")
+
+        if topic == "initial":
+            require("佣金" in s and "毛保费" in s)
+            B = get(r"给付(?:的)?(?:期望|预期)?现值(?:的?期望)?")
+            F = get(r"固定费用(?:的)?现值")
+            a = get(r"(?:缴费)?年金(?:现值)?因子")
+            first = get(r"首(?:期|年)(?:佣金率?)?(?:为毛保费的)?", prob=True)
+            later = get(r"(?:以后每期|以后各期|续期|续年)(?:佣金率?)?(?:为毛保费的)?", prob=True)
+            c = first+later*(a-1)
+            require(a >= 1 and a > c)
+            G = (B+F)/(a-c)
+            income = a*G
+            expense = B+F+first*G+(a-1)*G*later
+            return verified(G, income, expense,
+                rf"首期佣金率为 ${exact(first*100)}\%$，各续期佣金率均为 ${exact(later*100)}\%$。" "\n"
+                rf"佣金现值因子 $c={exact(first)}+{exact(later)}({exact(a)}-1)={exact(c)}$。" "\n"
+                rf"总收入与支出平衡，${exact(a)}G={exact(B)}+{exact(F)}+{exact(c)}G$。" "\n"
+                rf"移项得 $({exact(a)}-{exact(c)})G={exact(B+F)}$，$G={exact(G)}$ 元。",
+                rf"首期佣金 ${exact(first*G)}$ 元，续期佣金现值 ${exact((a-1)*G*later)}$ 元。"
+                rf"收入 ${exact(income)}$ 元，含佣金的支出 ${exact(expense)}$ 元。",
+                conclusion=rf"首期佣金单列，续期只用扣除首期后的年金因子 ${exact(a-1)}$。"
+                           rf"每期毛保费每增加一元，扣除佣金后可用于给付和固定费用的收入现值增加 ${exact(a-c)}$ 元。")
+
+        if topic == "hatten":
+            require("年末" in s and "方差" in s and "即付" not in s)
+            v = discount()
+            q = get(r"(?:本年)?死亡(?:概率|率)", prob=True)
+            b = get(r"(?:年末|死亡)给付|保额")
+            V = get(r"(?:年末的?)?准备金")
+            W = get(r"(?:条件)?方差")
+            p = 1-q
+            between, within = v*v*q*p*(b-V)**2, v*v*p*W
+            scaling = "组间项按两组条件均值之差的平方计算，组内项按各组内部离差的平方计算，二者折现都要乘折现因子的平方。"
+            if not within and between:
+                scaling += "本题组内贡献为零，全部方差来自两组条件均值的差异。"
+            elif within and not between:
+                scaling += "本题组间贡献为零，全部方差来自生存组内部的波动。"
+            elif not within and not between:
+                scaling += "本题两项贡献均为零。"
+            mean = v*(q*b+p*V)
+            second = v*v*(q*b*b+p*(W+V*V))
+            return verified(between+within, between+within, second-mean*mean,
+                "死亡可发生在年内任一时刻，保险金在死亡年度末给付。若生存至年末，则计入届时的未来损失。" "\n"
+                rf"$v={exact(v)}$，$q={exact(q)}$，$p={exact(p)}$。保险金 $b={exact(b)}$ 元。" "\n"
+                rf"生存组未来损失的条件均值为年末准备金 $V={exact(V)}$ 元，条件方差为 $W={exact(W)}$ 元²。" "\n"
+                r"令 $D$ 表示本年是否死亡。全方差公式给出" "\n"
+                r"$\mathrm{Var}(L)=\mathrm{Var}(E[L\mid D])+E[\mathrm{Var}(L\mid D)]$。" "\n"
+                rf"组间方差 $v^2qp(b-V)^2={exact(between)}$ 元²。" "\n"
+                rf"死亡组给付已确定，组内方差只计入生存组未来损失的条件方差。组内方差期望 $v^2pW={exact(within)}$ 元²。",
+                rf"年初固定保费不影响方差。将死亡给付或生存时的未来损失折回年初，二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。",
+                conclusion=rf"年初损失方差为 ${exact(between)}+{exact(within)}={exact(between+within)}$ 元²。"
+                           + scaling + "年末准备金是生存组的条件均值。")
+
+        if topic == "inferq":
+            require("死亡" in s and "年末" in s and not re.search("(?<!无)生存给付|红利|退保|即付", s))
+            start = get(r"(?:年初|缴费前)准备金")
+            premium = get(r"(?:净)?保费")
+            i = get(r"年(?:有效)?利率|i", rate=True)
+            benefit = get(r"(?:年末|死亡)给付|保额")
+            end = get(r"年末准备金")
+            M = (start+premium)*(1+i)
+            require(benefit != end)
+            q = (M-end)/(benefit-end)
+            require(rule["bounds"][0] <= q <= rule["bounds"][1])
+            return verified(q, M, q*benefit+(1-q)*end,
+                rf"年初缴费后 ${exact(start)}+{exact(premium)}={exact(start+premium)}$ 元。" "\n"
+                rf"年末赔付前 $M={exact(start+premium)}\times {exact(1+i)}={exact(M)}$ 元。" "\n"
+                rf"递推式 ${exact(M)}={exact(benefit)}q+{exact(end)}(1-q)$。" "\n"
+                rf"移项得 ${exact(M-end)}={exact(benefit-end)}q$，$q={exact(q)}$。",
+                rf"年末两项期望支出为 ${exact(q*benefit)}+{exact((1-q)*end)}={exact(M)}$ 元，与计息后资金一致。",
+                conclusion="从年末资金和死亡给付中分别扣除生存准备金，两项差额之比就是本年死亡概率，"
+                           rf"$q=\frac{{{exact(M-end)}}}{{{exact(benefit-end)}}}={exact(q)}$。")
+
+        if topic == "thiele":
+            require("准备金" in s and re.search("变化率|导数|增长率", s) and "年末给付" not in s)
+            V = get(r"准备金")
+            b = get(r"死亡(?:即付|给付)|保额")
+            delta = get(r"(?:年)?利息力", rate=True)
+            mu = get(r"死亡力", rate=True)
+            pi = get(r"(?:连续)?保费率?(?:每年)?")
+            interest, cost = delta*V, mu*(b-V)
+            slope = interest+pi-cost
+            if slope > 0:
+                relation, trend = "大于", "上升"
+            elif slope < 0:
+                relation, trend = "小于", "下降"
+            else:
+                relation, trend = "等于", "瞬时不变"
+            return verified(slope, slope+mu*b, (delta+mu)*V+pi,
+                rf"$V={exact(V)}$ 元，$b={exact(b)}$ 元；$\delta={exact(delta)}$、$\mu={exact(mu)}$ 的单位为年⁻¹，"
+                rf"$\pi={exact(pi)}$ 元/年。" "\n"
+                r"短期内 $dV\approx[\delta V+\pi-\mu(b-V)]dt$。除以 $dt$ 取极限，" "\n"
+                r"$V'=\delta V+\pi-\mu(b-V)$。" "\n"
+                rf"$V'={exact(interest)}+{exact(pi)}-({exact(cost)})={exact(slope)}$ 元/年。",
+                rf"移项核对，$V'+\mu b={exact(slope+mu*b)}$，$(\delta+\mu)V+\pi={exact((delta+mu)*V+pi)}$，单位均为元/年。",
+                conclusion=rf"风险净额为保额减准备金，$b-V={exact(b-V)}$ 元。"
+                           rf"利息与保费合计 ${exact(interest+pi)}$ 元/年，{relation}死亡风险净成本 ${exact(cost)}$ 元/年，准备金{trend}。")
+
+    try:
+        result = solve()
+        if result is None:
+            return None
+        # Do not silently ignore extra amounts, ages, or competing assumptions.
+        rest = "".join(" " if k in used else char for k, char in enumerate(s))
+        rest = re.sub(r"x\+1岁|第\d+年|保留\d+位", "", rest, flags=re.I)
+        if re.search(r"\d", rest):
+            return None
+        value, steps, check, conclusion = result
+        unit, places = rule["unit"], rule["places"]
+        precision = re.search(r"保留([0-8一二两三四五六七八])位", s)
+        if precision:
+            places = int(number(precision[1].replace("两", "二")))
+        return display(value, unit, steps, check, places, conclusion)
+    except ValueError:
+        return None
+
+
+def checked_math(calc):
+    return (f"**程序计算**　{calc['result']} {calc['unit']}\n{calc['steps']}"
+            f"\n\n**程序验算**　{calc['check']}"
+            f"\n\n**精算结论（程序生成）**　{calc['conclusion']}")

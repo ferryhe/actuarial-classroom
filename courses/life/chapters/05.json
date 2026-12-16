@@ -1,0 +1,378 @@
+{
+  "number": 5,
+  "title": "生存年金的精算现值",
+  "about": "沿时间轴比较期初、期末和连续领取。",
+  "stages": [
+    [
+      3,
+      "一笔变一串",
+      "生存条件怎样进入每一笔付款？"
+    ],
+    [
+      6,
+      "转换时点",
+      "保险和不同年金如何换算？"
+    ],
+    [
+      9,
+      "计算与应用",
+      "月付、提前清偿和生命表如何处理？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "stream",
+      "chapter": 5,
+      "title": "生存给付与年金",
+      "aliases": [
+        "年金",
+        "生存保险",
+        "annuity"
+      ],
+      "needs": [],
+      "idea": "把一串养老金拆开，每一笔都要求在约定日仍生存。",
+      "formula": "E[Y]=\\sum_j c_jv^{t_j}{}_{t_j}p_x",
+      "proof": "第 $j$ 笔等于金额乘折现因子和生存指示变量。逐项取期望，再将各项相加。",
+      "example": "一年和两年后各付 100，对应纯生存现值为 0.9 和 0.8，则年金现值期望为 170。",
+      "pitfall": "各次生存概率都从同一估值时点算起。",
+      "ask": "两次生存事件相关，为什么可以相加？",
+      "answer": "期望的线性性质不要求独立。"
+    },
+    {
+      "id": "accumulation",
+      "chapter": 5,
+      "title": "精算终值",
+      "aliases": [
+        "终值",
+        "生存积累",
+        "纯生存保险"
+      ],
+      "needs": [
+        "stream"
+      ],
+      "idea": "一群人共同缴费，只向期满生存者分配本息。每名生存者分得的金额还受生存比例影响。",
+      "formula": "{}_nS_x=1/{}_nE_x=(1+i)^n/{}_np_x",
+      "proof": "确定生存群中，每人缴 1，累积后的总额除以预计生存人数。等价地，让终值乘纯生存现值等于 1。",
+      "example": "一年利率 5%，生存概率 0.84，每名生存者对应的精算终值为 1.25。",
+      "pitfall": "这是以生存为领取条件的群体分配。",
+      "ask": "若人人生存，终值如何变化？",
+      "answer": "退化为普通复利终值 $(1+i)^n$。"
+    },
+    {
+      "id": "continuous",
+      "chapter": 5,
+      "title": "连续生存年金",
+      "aliases": [
+        "连续年金",
+        "连续给付"
+      ],
+      "needs": [
+        "stream"
+      ],
+      "idea": "把一年一笔细分为持续不断的小额给付。在世时每年按 1 的速率领取，最多领 $n$ 年。",
+      "formula": "\\bar a_{x:n}=\\int_0^n e^{-\\delta t}{}_tp_x\\,dt",
+      "proof": "在 $t$ 附近的小段内，生存者领取 $dt$。乘生存概率和折现因子，再对支付期积分。",
+      "example": "恒定死亡力 0.02、利息力 0.03 时，终身连续年金现值为 $1/(0.02+0.03)=20$。",
+      "pitfall": "给付速率是每年的金额，区间长度也要计入。",
+      "ask": "利息力为零时，终身年金代表什么？",
+      "answer": "每活一年领 1，期望现值就是完全平均余寿。"
+    },
+    {
+      "id": "twin",
+      "chapter": 5,
+      "title": "保险与年金的恒等式",
+      "aliases": [
+        "互补关系",
+        "保险年金关系",
+        "twin"
+      ],
+      "needs": [
+        "continuous"
+      ],
+      "idea": "把终身年金和死亡保险放在同一条寿命路径上，可以互相换算。",
+      "formula": "A_x+d\\ddot a_x=1,\\quad \\bar A_x+\\delta\\bar a_x=1",
+      "proof": "离散情形把从 0 到整年余寿 $K$ 的折现因子相加，乘 $d=1-v$ 后得到 $1-v^{K+1}$。连续情形对折现函数积分，再乘利息力。",
+      "example": "年末付终身保险 $A_x=0.4$，年贴现率 $d=0.04$，对应期初年金为 15。",
+      "pitfall": "期初年金配年贴现率，连续年金配利息力。",
+      "ask": "两式的保险给付时点有何不同？",
+      "answer": "离散式在死亡年末给付，连续式在死亡时刻给付。"
+    },
+    {
+      "id": "dueann",
+      "chapter": 5,
+      "title": "期初生存年金",
+      "aliases": [
+        "先付年金",
+        "期初年金",
+        "annuity",
+        "due"
+      ],
+      "needs": [
+        "stream"
+      ],
+      "idea": "投保时领取首笔。只要活到每个新年度开始，就继续领取，最多 $n$ 笔。",
+      "formula": "\\ddot a_{x:n}=\\sum_{k=0}^{n-1}v^k{}_kp_x",
+      "proof": "签单时刻 $0$ 是第 1 个保单年度初，首项等于 1。时刻 $k$ 是第 $k+1$ 个保单年度初，此时领取年金要先活过 $k$ 年。第二年的条件生存概率是 $p_{x+1}$，从签单起连续生存两年的概率是 ${}_2p_x=p_x p_{x+1}$。最后一笔在第 $n$ 个保单年度开始时支付，此时经过了 $n-1$ 年。\n\n验算时先取出签单给付，再把其余各笔整体折回一年。对 $n\\ge2$，\n\n$$\\ddot a_{x:n}=1+vp_x\\ddot a_{x+1:n-1}.$$",
+      "example": "两年期初年金，$v=0.95,p_x=0.9$，现值期望为 $1+0.95\\times0.9=1.855$。",
+      "pitfall": "第一笔已确定，无需再乘首年生存率。",
+      "ask": "第一年中去世，已领几笔？",
+      "answer": "只领了签单时的一笔。"
+    },
+    {
+      "id": "immediate",
+      "chapter": 5,
+      "title": "期末生存年金",
+      "aliases": [
+        "后付年金",
+        "期末年金",
+        "immediate",
+        "annuity"
+      ],
+      "needs": [
+        "dueann"
+      ],
+      "idea": "首笔必须生存到一年末才能领。与同期限的期初年金相比，中间各期保持不变。",
+      "formula": "a_{x:n}=\\ddot a_{x:n}-1+{}_nE_x",
+      "proof": "第 $j$ 个保单年度从时刻 $j-1$ 开始，到时刻 $j$ 结束。前 $n$ 个保单年度内，期初付的给付时刻为 $0$ 至 $n-1$，期末付为 $1$ 至 $n$。期初付改为期末付时，删去签单时刻的首笔，补上生存至时刻 $n$ 才领取的末笔。\n\n终身年金满足 $\\ddot a_x=1+a_x$。把它代入 $A_x+d\\ddot a_x=1$，再用 $d=iv$，可得\n\n$$A_x=v-da_x,\\qquad \\frac{A_x}{v}+ia_x=1.$$\n\n若一定在第一年死亡，则期末年金为零，年末给付的现值恰为 $v$。",
+      "example": "三年期初年金为 2.7，第三年末纯生存现值为 0.72，期末年金为 2.42。",
+      "pitfall": "期初付改期末付时，删去首笔并补回末笔。若已知生存至时刻 $n$，末笔 $B$ 折回签单时的现值为 $Bv^n$。签单时还不知道能否领取，末笔的期望现值为 $Bv^n{}_np_x$。",
+      "ask": "终身期初比终身期末多多少？",
+      "answer": "在两者期望有限时恰好多时点 0 的一笔，差为 1。"
+    },
+    {
+      "id": "monthly",
+      "chapter": 5,
+      "title": "分次给付年金",
+      "aliases": [
+        "月付",
+        "季付",
+        "m次",
+        "年付多次"
+      ],
+      "needs": [
+        "dueann",
+        "immediate"
+      ],
+      "idea": "把年给付总额 1 平分成 $m$ 份。期初型从现在开始，每隔 $1/m$ 年检查一次生存。",
+      "formula": "\\ddot a^{(m)}_{x:n}=\\frac1m\\sum_{j=0}^{mn-1}v^{j/m}{}_{j/m}p_x",
+      "proof": "每一份按自己的支付日折现。非整数年龄的生存概率需要相应数据或分数年龄假设。\n\n在每年龄年内死亡均匀分布时，令 $i_m=m[(1+i)^{1/m}-1]$、$d_m=m(1-v^{1/m})$。正利率下可用年度年金交叉核对。\n\n$$\\ddot a_{x:n}^{(m)}=\\frac{id}{i_m d_m}\\ddot a_{x:n}-\\frac{i-i_m}{i_m d_m}(1-{}_nE_x).$$\n\n代入 $m=1$，第二项为零。定期年金要扣除期满以后的校正。",
+      "example": "年额 1200，按季期初付，每次 300。若只活过 0.6 年，已领三次，共 900，未计折现。",
+      "pitfall": "调高频率时，单笔金额要同比减小。",
+      "ask": "改为按月期末付，首笔何时到账？",
+      "answer": "一个月后且仍生存时，领取年额的十二分之一。"
+    },
+    {
+      "id": "bond",
+      "chapter": 5,
+      "title": "债券与提前偿还",
+      "aliases": [
+        "债券",
+        "提前还贷",
+        "PSA",
+        "金融应用"
+      ],
+      "needs": [
+        "stream"
+      ],
+      "idea": "把贷款仍在偿还看成一种存续状态。提前清偿时，之后的原定还款停止，但当日要结清本金。",
+      "formula": "P=E\\!\\left[\\sum_{j=1}^{N}C_jv^j+R_Nv^N\\right]",
+      "proof": "按随机终止期 $N$ 分情况。每个情形先算含最后一期常规付款和剩余结清款 $R_N$ 的现值，再按概率加权。",
+      "example": "一年后付息 5 并归还本金 100，折现因子为 0.96，这条路径值 100.8。",
+      "pitfall": "若最后一笔已含全部本金，额外结清款应为零。",
+      "ask": "提前还清后还应计后面的利息吗？",
+      "answer": "不应。终止后的计划现金流已被结清款替代。"
+    },
+    {
+      "id": "tablesum",
+      "chapter": 5,
+      "title": "从生命表计算年金",
+      "aliases": [
+        "生命表",
+        "加总",
+        "实务",
+        "换算函数"
+      ],
+      "needs": [
+        "dueann"
+      ],
+      "idea": "已知一列生存人数，就可以直接给各次年金付款加权。",
+      "formula": "\\ddot a_{x:n}=\\frac{\\sum_{k=0}^{n-1}v^kl_{x+k}}{l_x}",
+      "proof": "对签单时的 $l_x$ 人，到了时点 $k$ 预计有 $l_{x+k}$ 人领取。整队的折现给付再分摊到每名签单者。",
+      "example": "两期生存人数 1000、980，$v=0.95$，两年期初年金为 $(1000+931)/1000=1.931$。",
+      "pitfall": "各期都除以签单时人数。",
+      "ask": "用上一年人数作分母会得到什么？",
+      "answer": "只能得到相邻年龄的一年生存概率，还需逐年连乘。"
+    }
+  ],
+  "concepts": {
+    "stream": {
+      "english": "Life contingent payments",
+      "variables": [
+        "Y",
+        "c",
+        "v",
+        "tp"
+      ],
+      "unit": "money",
+      "condition": "每笔给付以对应时点生存为条件",
+      "boundary": "期望可逐项相加，无须各笔独立",
+      "timeline": "每笔从自身时点折回",
+      "related": [
+        "present",
+        "balance"
+      ]
+    },
+    "accumulation": {
+      "english": "Actuarial accumulation",
+      "variables": [
+        "acc",
+        "E",
+        "n",
+        "tp",
+        "i"
+      ],
+      "unit": "factor",
+      "condition": "满期生存者分摊累积资金",
+      "boundary": "满期生存概率为零时无有限倒数",
+      "timeline": "签单时单位投入折算至满期",
+      "related": [
+        "pure"
+      ]
+    },
+    "continuous": {
+      "english": "Continuous life annuity",
+      "variables": [
+        "temp",
+        "delta",
+        "tp",
+        "n"
+      ],
+      "unit": "year",
+      "condition": "生存期间按单位年率连续支付",
+      "boundary": "积分给出年金因子，乘年支付率后才是金额",
+      "timeline": "从0积至死亡或满期",
+      "related": [
+        "expectation",
+        "flowpremium"
+      ]
+    },
+    "twin": {
+      "english": "Insurance annuity identity",
+      "variables": [
+        "A",
+        "a",
+        "disc",
+        "barA",
+        "delta",
+        "abar"
+      ],
+      "unit": "factor",
+      "condition": "同一生命、利率和终身保障",
+      "boundary": "年末保险对应期初年金，死亡即付对应连续年金；零利率不除以利率",
+      "timeline": "同一签单时刻估值",
+      "related": [
+        "whole",
+        "lossvar"
+      ]
+    },
+    "dueann": {
+      "english": "Annuity due",
+      "variables": [
+        "due",
+        "k",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "逐年期初生存给付",
+      "boundary": "首笔必付，末笔只需生存n−1年；整单现值乘每笔金额",
+      "timeline": "时刻0至n−1对应第1至第n个年度初",
+      "related": [
+        "term",
+        "annualpremium",
+        "limited"
+      ],
+      "calculator": {
+        "unit": "money",
+        "places": 6,
+        "years": [
+          2,
+          10
+        ]
+      }
+    },
+    "immediate": {
+      "english": "Annuity immediate",
+      "variables": [
+        "imm",
+        "due",
+        "E",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "同期限、同金额，将期末付改为期初付",
+      "boundary": "期末改期初，新减旧为首笔减满期给付期望现值，仅当满期单位生存现值小于1时严格增加",
+      "timeline": "期末付在1至n，期初付在0至n−1。期末改期初，补入时刻0、删去时刻n；期初改期末，删去时刻0、补入时刻n。中间各笔不变",
+      "related": [
+        "pure"
+      ]
+    },
+    "monthly": {
+      "english": "Fractional annuity",
+      "variables": [
+        "freq",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "年总额为1，每小期初给付等份",
+      "boundary": "非整数年龄需指定插值假设，不能默认均匀死亡",
+      "timeline": "第j笔从零编号，时刻j除以m",
+      "related": [
+        "udd",
+        "subyear"
+      ]
+    },
+    "bond": {
+      "english": "Callable bond",
+      "variables": [
+        "price",
+        "N",
+        "coupon",
+        "redeem",
+        "v"
+      ],
+      "unit": "money",
+      "condition": "给定偿还机制和现金流",
+      "boundary": "偿还后无后续票息，末期票息按合约计",
+      "timeline": "逐期折至估值日",
+      "related": [
+        "present"
+      ],
+      "terms": [
+        "债券定价"
+      ]
+    },
+    "tablesum": {
+      "english": "Life table annuity",
+      "variables": [
+        "l",
+        "k",
+        "v",
+        "due"
+      ],
+      "unit": "factor",
+      "condition": "同一生命表，起始人数为正",
+      "boundary": "每期人数都除以同一起始人数",
+      "timeline": "从起始年龄至最后一个给付年初",
+      "related": [
+        "table",
+        "select"
+      ]
+    }
+  }
+}

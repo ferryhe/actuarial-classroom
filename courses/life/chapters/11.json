@@ -1,0 +1,302 @@
+{
+  "number": 11,
+  "title": "一些完全离散险种的净准备金",
+  "about": "用前瞻法、后溯法和递推法核对准备金。",
+  "stages": [
+    [
+      2,
+      "确定剩余合同",
+      "保障和缴费分别还有多久？"
+    ],
+    [
+      5,
+      "交叉核算",
+      "如何从不同角度求同一笔准备金？"
+    ],
+    [
+      7,
+      "用资金变化反推",
+      "相邻两年能告诉我们什么？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "policy",
+      "chapter": 11,
+      "title": "不同险种的前瞻法",
+      "aliases": [
+        "前瞻法",
+        "未来损失",
+        "定期寿险"
+      ],
+      "needs": [],
+      "idea": "估值时先把原合同剩余的保障期和缴费期分别写下，再用到达年龄查保险与年金现值。",
+      "formula": "V_k=B_k-P\\,a_k^{\\mathrm{due}}",
+      "proof": "这里 $B_k$ 是给定时刻 $k$ 仍在保的剩余给付条件期望现值，$a_k^{\\mathrm{due}}$ 只统计未来仍须缴费的各期，$P$ 保留签单费率。\n\n对单位保额、终身年缴、死亡年末付的终身险，设有效保单剩余的死亡给付现值为 $Z$，年贴现率 $d>0$。剩余保费现值为 $P(1-Z)/d$。给定生存至 $k$，\n\n$$L_k=(1+P/d)Z-P/d,\\qquad \\operatorname{Var}(L_k\\mid K_x\\ge k)=(1+P/d)^2\\operatorname{Var}(Z\\mid K_x\\ge k).$$\n\n年龄随估值日更新，保费仍取原合同约定的金额。",
+      "example": "剩余给付期望现值 820，原年净保费 60，剩余缴费因子 7，准备金为 400。",
+      "pitfall": "到达年龄变化并不会重新约定合同保费。",
+      "ask": "已缴清保费时怎样简化？",
+      "answer": "剩余缴费因子为零，准备金等于在保条件下剩余给付的期望现值。"
+    },
+    {
+      "id": "limited",
+      "chapter": 11,
+      "title": "限缴与延期给付",
+      "aliases": [
+        "限期缴费",
+        "延期年金",
+        "纯生存保险"
+      ],
+      "needs": [
+        "policy"
+      ],
+      "idea": "保障和缴费可能在不同的时刻结束。每到一个估值日，两只时钟要分别往前走。",
+      "formula": "r_k=\\max(h-k,0),\\qquad s_k=n-k",
+      "proof": "原保障 $n$ 年、期初缴费 $h$ 年。第 $k$ 年末下一笔保费收取前，未来最多还缴 $r_k$ 次，保障剩 $s_k$ 年。",
+      "example": "20 年保障、限缴 10 年。第 7 年末最多再缴 3 次，尚保 13 年。",
+      "pitfall": "缴费结束后准备金仍可能很高。",
+      "ask": "到第 12 年末，两只时钟分别剩多少？",
+      "answer": "缴费 0 次，保障 8 年。延期年金也要单独检查是否已进入领取期。"
+    },
+    {
+      "id": "endreserve",
+      "chapter": 11,
+      "title": "生死合险的保费差法",
+      "aliases": [
+        "生死合险",
+        "保费差",
+        "两全保险"
+      ],
+      "needs": [
+        "policy"
+      ],
+      "idea": "用当前年龄和剩余期限重新报价，比较这份新合同所需的年净保费与原合同保费。",
+      "formula": "V_k=(P_{\\rm new}-P_{\\rm old})\\ddot a_{\\rm rem}",
+      "proof": "在保障、缴费期限和估值基础匹配时，新保费乘剩余年金恰好覆盖剩余给付。减去未来旧保费的现值得到准备金。",
+      "example": "新合同年保费 85，原合同年保费 60，剩余年金 8，准备金为 200。",
+      "pitfall": "剩余期限不能再用投保时的完整期限。",
+      "ask": "若两种保费相同，准备金是多少？",
+      "answer": "剩余给付恰由未来原保费覆盖，差额为零。"
+    },
+    {
+      "id": "retrospective",
+      "chapter": 11,
+      "title": "后溯法与生存分摊",
+      "aliases": [
+        "后溯公式",
+        "追溯法",
+        "累积",
+        "过去法"
+      ],
+      "needs": [
+        "policy"
+      ],
+      "idea": "回头看已经收到的保费和已经付出的赔款，把它们累积到同一天，再分给存续保单。",
+      "formula": "V_k=\\frac{F_k^{P}-F_k^{B}}{l_{x+k}}",
+      "proof": "在确定生存群中，$F_k^P$ 和 $F_k^B$ 是全体过去保费与给付的累积值。使用同一平衡基础，过去的结余应覆盖未来净负债。",
+      "example": "总保费累积 120000，总赔款累积 48000，仍在保 900 张，每张准备金为 80。",
+      "pitfall": "总额必须按当前存续人数分摊。",
+      "ask": "为什么这与前瞻法能一致？",
+      "answer": "同一平衡等式在估值日分成过去和未来两段，移项后两边相等。"
+    },
+    {
+      "id": "wholereserve",
+      "chapter": 11,
+      "title": "终身寿险与缴清保险",
+      "aliases": [
+        "终身寿险",
+        "缴清保险",
+        "终身缴费"
+      ],
+      "needs": [
+        "endreserve"
+      ],
+      "idea": "把现有准备金看成一笔趸缴资金，考察它可以购买多少单位的剩余终身保障。",
+      "formula": "V_k=\\left(1-\\frac{P_x}{P_{x+k}}\\right)A_{x+k}",
+      "proof": "单位终身寿险终身缴费时，$P_{x+k}\\ddot a_{x+k}=A_{x+k}$。代入前瞻公式并提取保险现值。\n\n利用 $A_x=1-d\\ddot a_x$ 消去保险现值，还可只用两项年金核算。\n\n$$V_k=1-\\frac{\\ddot a_{x+k}}{\\ddot a_x}.$$\n\n令 $k=0$，准备金回到 0。",
+      "example": "原费率 0.02，到达年龄费率 0.05，保险现值 0.6，则准备金为 0.36，对应缴清比例 60%。",
+      "pitfall": "缴清比例与准备金金额相差一个保险现值因子。",
+      "ask": "缴清比例如何从准备金求得？",
+      "answer": "除以当前单位保障的趸缴净保费 $A_{x+k}$。"
+    },
+    {
+      "id": "inferq",
+      "chapter": 11,
+      "title": "利用递推式反推死亡率",
+      "aliases": [
+        "反推死亡率",
+        "递推",
+        "生存率"
+      ],
+      "needs": [
+        "policy"
+      ],
+      "idea": "若知道相邻两年的准备金，可以把本年度的资金平衡式反过来使用。",
+      "formula": "q=\\frac{(V_k+P_k)(1+i)-V_{k+1}}{b-V_{k+1}}",
+      "proof": "无额外生存给付时，年初缴费前有 $V_k$，缴费后有 $V_k+P_k$。累积一年才得到年末赔付前的资金 $M=(V_k+P_k)(1+i)$。年末按死亡和生存两种结果列递推式。\n\n$$M=qb+(1-q)V_{k+1}.$$\n\n展开并移项得 $M-V_{k+1}=q(b-V_{k+1})$。风险净额非零时，两边同除以它求出 $q$。检查 $0\\le q\\le1$，再代回原递推式。",
+      "example": "本年已缴清，$V_k=0.585,V_{k+1}=0.6,i=0.04,b=1$，得 $q=0.021$。",
+      "pitfall": "若两种年末责任相等，资金变化不能辨别死活概率。",
+      "ask": "若反推出负死亡率，先核对什么？",
+      "answer": "核对保费是否已收、金额单位、给付时点和数据精度。"
+    },
+    {
+      "id": "fund",
+      "chapter": 11,
+      "title": "保单群现金流分析",
+      "aliases": [
+        "现金流分析",
+        "死亡给付",
+        "年末基金"
+      ],
+      "needs": [
+        "inferq"
+      ],
+      "idea": "将单张准备金乘以相应时点的保单数，可以逐年核对整个保单群的资金。",
+      "formula": "F_{k+1}=(F_k+N_kP_k)(1+i)-D_{k+1}b",
+      "proof": "只考虑死亡退出。$N_k$ 张保单年初交费，投资一年后扣除 $D_{k+1}$ 笔赔款，再除以剩余人数得到每名生存者可分摊的资金。",
+      "example": "年末赔付前共有 100000，发生 5 笔 2000 的赔款，剩余 900 人，每人分得 100。",
+      "pitfall": "实际死亡人数偏离预期时，实际结余也会偏离预期准备金。",
+      "ask": "下一年收保费应使用哪一个人数？",
+      "answer": "使用下一年年初仍在保且尚须缴费的人数。"
+    }
+  ],
+  "concepts": {
+    "policy": {
+      "english": "Policy reserve",
+      "variables": [
+        "vk",
+        "B",
+        "premium",
+        "af",
+        "k"
+      ],
+      "unit": "money",
+      "condition": "按剩余给付和原合同保费估值",
+      "boundary": "原保费不随到达年龄重新定价，缴清后保费因子为零",
+      "timeline": "时刻k当期缴费前",
+      "related": [
+        "reserve",
+        "dueann"
+      ]
+    },
+    "limited": {
+      "english": "Limited payment insurance",
+      "variables": [
+        "vk",
+        "limit",
+        "k",
+        "n",
+        "rem"
+      ],
+      "unit": "count",
+      "condition": "期初限缴，时刻k仍在保且尚未收当期保费",
+      "boundary": "若k小于缴费年限则当期确定收取，之后各笔才需生存加权。缴费期满后没有当期应缴保费，也没有续期保费",
+      "timeline": "缴费从k到h−1，保障另算到n",
+      "related": [
+        "dueann",
+        "reserve"
+      ]
+    },
+    "endreserve": {
+      "english": "Premium difference reserve",
+      "variables": [
+        "vk",
+        "premium",
+        "af"
+      ],
+      "unit": "money",
+      "condition": "剩余给付及缴费方式一致，按同一基础重算",
+      "boundary": "无剩余缴费期时回到直接前瞻法",
+      "timeline": "在时刻k比较新旧每期保费",
+      "related": [
+        "endowment",
+        "annualpremium"
+      ]
+    },
+    "retrospective": {
+      "english": "Retrospective reserve",
+      "variables": [
+        "vk",
+        "l",
+        "k"
+      ],
+      "unit": "money",
+      "condition": "同一计价基础下累计过去保费和给付",
+      "boundary": "只除以仍生存人数且分母为正，不能除以起始人数",
+      "timeline": "积累到时刻k当期缴费前",
+      "related": [
+        "cohort",
+        "reserve"
+      ],
+      "terms": [
+        "后溯法"
+      ]
+    },
+    "wholereserve": {
+      "english": "Paid-up insurance",
+      "variables": [
+        "vk",
+        "annual",
+        "A"
+      ],
+      "unit": "money",
+      "condition": "单位保额、终身年缴净保费、同一精算基础",
+      "boundary": "到达年龄新保费为正，缴清保额另用准备金除以趸缴因子",
+      "timeline": "时刻k用到达年龄估值",
+      "related": [
+        "whole",
+        "annualpremium",
+        "single"
+      ]
+    },
+    "inferq": {
+      "english": "Implied mortality probability",
+      "variables": [
+        "vk",
+        "pk",
+        "i",
+        "nextk",
+        "b",
+        "q"
+      ],
+      "unit": "prob",
+      "condition": "年末仅有死亡给付或生存准备金",
+      "boundary": "两分支相等且等于计息后资金则任意概率均可，否则矛盾；分支不等时解必须在0至1之间",
+      "timeline": "年初缴费前准备金加保费后计息至年末",
+      "related": [
+        "recursion",
+        "risk"
+      ],
+      "calculator": {
+        "unit": "prob",
+        "places": 4,
+        "bounds": [
+          0,
+          1
+        ]
+      },
+      "terms": [
+        "反推死亡率"
+      ]
+    },
+    "fund": {
+      "english": "Portfolio cash flow",
+      "variables": [
+        "fund",
+        "nk",
+        "pk",
+        "dk",
+        "b",
+        "i"
+      ],
+      "unit": "money",
+      "condition": "期初收保费，年末赔付，无其他现金流",
+      "boundary": "实际死亡人数与期望死亡人数分开，群体总额与每单分开",
+      "timeline": "期初积累到期末再扣赔款",
+      "related": [
+        "cohort",
+        "recursion"
+      ]
+    }
+  }
+}

@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import tutor
+from backend import provider as transport, quota
 
 CARDS = tutor.load_cards(ROOT / "docs" / "cards.js")
 QUESTION = {"topic": "udd", "question": "半年生存概率怎么计算？", "history": []}
@@ -37,7 +38,7 @@ class TutorTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.server = SimpleNamespace(database=Path(temp.name) / "quota.sqlite", key=FAKE_KEY,
                                       cards=CARDS, calls=threading.BoundedSemaphore(1))
-        provider = patch.object(tutor, "HTTPSConnection")
+        provider = patch.object(transport, "HTTPSConnection")
         self.transport = provider.start()
         self.addCleanup(provider.stop)
         self.http = self.transport.return_value
@@ -523,7 +524,7 @@ class TutorTests(unittest.TestCase):
                           [upstream(draft), upstream(" ")], [upstream(draft), TimeoutError()]):
             with self.subTest(count=len(responses)):
                 self.response.read.side_effect = responses
-                with patch.object(tutor, "PER_MINUTE", 10):
+                with patch.object(quota, "PER_MINUTE", 10):
                     status, data = self.call(q)
                 self.assertEqual(status, 200)
                 self.assertEqual(data["review"]["status"], "fallback")
@@ -609,7 +610,7 @@ class TutorTests(unittest.TestCase):
         self.assertEqual(self.transport.call_count, 2)
 
     def test_minute_limit_then_midnight(self):
-        with patch.object(tutor, "PER_MINUTE", 1), patch.object(tutor, "PER_DAY", 2), \
+        with patch.object(quota, "PER_MINUTE", 1), patch.object(quota, "PER_DAY", 2), \
                 patch.object(tutor.time, "time", return_value=100) as clock:
             self.assertEqual(self.call()[0], 200)
             self.assertEqual(self.call()[0], 429)
@@ -629,7 +630,7 @@ class TutorTests(unittest.TestCase):
             except tutor.Problem as exc:
                 self.assertEqual(exc.status, 429)
                 return False
-        with patch.object(tutor, "TOTAL_DAY", 3), ThreadPoolExecutor(max_workers=4) as pool:
+        with patch.object(quota, "TOTAL_DAY", 3), ThreadPoolExecutor(max_workers=4) as pool:
             self.assertEqual(sum(pool.map(attempt, range(12))), 3)
 
 

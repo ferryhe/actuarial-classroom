@@ -1,0 +1,416 @@
+{
+  "number": 4,
+  "title": "死亡保险的精算现值",
+  "about": "拆开死亡与生存两条路径，计算给付现值。",
+  "stages": [
+    [
+      3,
+      "拆分给付",
+      "哪件事触发付款？"
+    ],
+    [
+      6,
+      "比较保险责任",
+      "死亡时点和保障期限怎样影响现值？"
+    ],
+    [
+      10,
+      "改变支付方式",
+      "等待期、分段和变额怎样计入？"
+    ]
+  ],
+  "cards": [
+    {
+      "id": "present",
+      "chapter": 4,
+      "title": "保险给付的现值",
+      "aliases": [
+        "现值随机变量",
+        "折现",
+        "APV",
+        "Z"
+      ],
+      "needs": [],
+      "idea": "同样是一万元，明天给付和十年后给付需要准备的钱不同。先在每一种结果下折现，再按概率求平均。",
+      "formula": "Z=B_Tv^T,\\quad v=(1+i)^{-1},\\quad \\mathrm{APV}=E[Z]",
+      "proof": "若时刻 $t$ 触发给付，今天存入 $B_tv^t$，按固定利率 $i$ 累积到那时恰得 $B_t$。未触发时令给付为零。",
+      "example": "一年后以 20% 的概率给付 105，其余情况不付。利率 5% 时，现值可能为 100 或 0，均值为 20。",
+      "pitfall": "先求平均给付时间再折现，通常得不到平均现值。",
+      "ask": "概率不变，把给付推迟一年有什么影响？",
+      "answer": "若金额不变，现值再乘一个 $v$。正利率下它会下降。"
+    },
+    {
+      "id": "pure",
+      "chapter": 4,
+      "title": "纯生存保险",
+      "aliases": [
+        "生存给付",
+        "生存保险",
+        "pure",
+        "endowment",
+        "E_x"
+      ],
+      "needs": [
+        "present"
+      ],
+      "idea": "只在约定日仍生存时支付。现金流的时间固定，是否发生由生存状态决定。",
+      "formula": "{}_nE_x=v^n{}_np_x",
+      "proof": "把单位给付写成 $v^n$ 乘以生存指示变量。指示变量的期望正好是存活到第 $n$ 年末的概率。",
+      "example": "两年生存率 0.9，年折现因子 0.95，满期给付 100 的现值期望为 $100(0.95)^2(0.9)=81.225$。",
+      "pitfall": "设给付额为 $B$，生存概率为 $p$。现值期望为 $Bv^np$，现值方差为 $(Bv^n)^2p(1-p)$。方差中的折现因子要平方。",
+      "ask": "若满期必定生存，公式是什么？",
+      "answer": "只剩确定金额的折现因子 $v^n$。"
+    },
+    {
+      "id": "term",
+      "chapter": 4,
+      "title": "定期死亡保险",
+      "aliases": [
+        "定期寿险",
+        "死亡年末",
+        "term",
+        "insurance"
+      ],
+      "needs": [
+        "present"
+      ],
+      "idea": "只承保前 $n$ 年。把每年死亡看成一条给付路径，死亡年末才付款。",
+      "formula": "A_{x:n}^{D}=\\sum_{k=0}^{n-1}v^{k+1}{}_kp_xq_{x+k}",
+      "proof": "第 $k+1$ 年死亡需要先活过 $k$ 年，再在下一年内死亡。不同年度的死亡事件互斥，故逐项相加。",
+      "example": "两年死亡率依次为 0.1、0.2，$v=0.9$。单位保额现值期望为 $0.9(0.1)+0.9^2(0.9)(0.2)=0.2358$。",
+      "pitfall": "第二年的条件死亡率要乘首年生存率。",
+      "ask": "活过保障期，死亡给付是多少？",
+      "answer": "零。之后死亡已超出保障期。"
+    },
+    {
+      "id": "instant",
+      "chapter": 4,
+      "title": "死亡即付",
+      "aliases": [
+        "连续保险",
+        "即时给付",
+        "死亡力"
+      ],
+      "needs": [
+        "term"
+      ],
+      "idea": "死亡时立即付款，折现指数使用完整余寿 $T_x$。设利息力恒定。",
+      "formula": "\\bar A_{x:n}^{D}=\\int_0^n e^{-\\delta t}{}_tp_x\\mu_{x+t}\\,dt",
+      "proof": "活到 $t$ 再在短时间 $dt$ 内死亡的概率近似为 $ {}_tp_x\\mu_{x+t}dt$。将每段的概率乘折现因子再积分。",
+      "example": "若利息力 3%、死亡力 2% 均恒定，一年期单位给付的期望现值为 $0.02(1-e^{-0.05})/0.05\\approx0.01951$。",
+      "pitfall": "密度还包含生存概率，不能仅对死亡力折现。",
+      "ask": "正利率下即付和年末付哪种更贵？",
+      "answer": "同一死亡事件下，即付时间更早，现值更大或相等。"
+    },
+    {
+      "id": "whole",
+      "chapter": 4,
+      "title": "终身死亡保险",
+      "aliases": [
+        "终身寿险",
+        "whole",
+        "life",
+        "A_x"
+      ],
+      "needs": [
+        "term"
+      ],
+      "idea": "取消期限上限后，可以先看第一年，再把活到下一年的保单交给下一年龄继续计算。",
+      "formula": "A_x=v(q_x+p_xA_{x+1})",
+      "proof": "第一年死亡路径在年末付 1，生存路径在年末值 $A_{x+1}$。两条路径都从年末折回签单时。",
+      "example": "若 $v=0.95,q_x=0.02,A_{x+1}=0.4$，则 $A_x=0.95(0.02+0.98\\times0.4)=0.3914$。",
+      "pitfall": "两条路径都要折现。",
+      "ask": "若第一年内必定死亡，年末付的现值为多少？",
+      "answer": "给付时点固定在一年末，故为 $v$。"
+    },
+    {
+      "id": "endowment",
+      "chapter": 4,
+      "title": "生死合险",
+      "aliases": [
+        "两全保险",
+        "满期金",
+        "endowment"
+      ],
+      "needs": [
+        "pure",
+        "term"
+      ],
+      "idea": "保障期内死亡与满期生存都能获得给付。两条互斥路径上的金额可以不同。",
+      "formula": "E[Z]=B_D A_{x:n}^{D}+B_S{}_nE_x",
+      "proof": "分别写出死亡和满期现金流，再利用期望的线性性质。死亡时已给付的保单不再领取满期金。\n\n死亡给付和满期给付互斥，所以二阶矩中的交叉项为零。若两种给付均为 1，令 $Z_D,Z_S$ 分别为两项现值，则\n\n$$\\operatorname{Var}(Z_D+Z_S)=E[Z_D^2]+E[Z_S^2]-(E[Z_D]+E[Z_S])^2.$$\n\n两项的协方差为 $-E[Z_D]E[Z_S]$。保额放大为原来的 100 倍，方差随之放大为 10000 倍，最后一步再舍入。",
+      "example": "一年期死亡和生存均在年末付 100，$v=0.96$。无论死亡率如何，现值恒为 96。",
+      "pitfall": "死亡和生存给付互斥，两个现值变量通常不独立。",
+      "ask": "一年期两种给付相等时，现值方差是多少？",
+      "answer": "付款金额和时间均确定，所以方差为零。"
+    },
+    {
+      "id": "delay",
+      "chapter": 4,
+      "title": "延期死亡保险",
+      "aliases": [
+        "递延寿险",
+        "延期寿险",
+        "deferred"
+      ],
+      "needs": [
+        "pure",
+        "term"
+      ],
+      "idea": "先度过等待期，再计算保障期内的死亡给付。",
+      "formula": "{}_{m\\mid}A_{x:n}^{D}={}_mE_x A_{x+m:n}^{D}",
+      "proof": "若未活过 $m$ 年，给付为零。活到起保日时，余下合同等价于到达年龄为 $x+m$ 的新定期险。",
+      "example": "等待期的纯生存现值为 0.8，起保时的保险现值为 0.12，签单时为 0.096。",
+      "pitfall": "等待期的死亡不触发这项给付。",
+      "ask": "为什么起保时要换年龄？",
+      "answer": "到达年龄和相应的条件死亡率已经改变。"
+    },
+    {
+      "id": "subyear",
+      "chapter": 4,
+      "title": "年内分段给付",
+      "aliases": [
+        "每年分段",
+        "m次",
+        "区间末"
+      ],
+      "needs": [
+        "instant"
+      ],
+      "idea": "把一年等分成 $m$ 段，在死亡所在段的末尾给付，支付时点介于即付和年末之间。",
+      "formula": "\\tau=\\frac{\\lfloor mT_x\\rfloor+1}{m},\\qquad Z=v^\\tau",
+      "proof": "按左闭右开区间编号，先取死亡前完整经过的段数，再加一得到付款段号。连续寿命下恰落在分界点的概率为零。",
+      "example": "余寿 1.31 年，按季末付，已过 5 个整季，在第 6 季末即 1.5 年时给付。",
+      "pitfall": "整笔死亡保额不除以 $m$。",
+      "ask": "分段越来越细时，给付时点趋向哪里？",
+      "answer": "与死亡时点的差至多为 $1/m$ 年，极限是死亡即付。"
+    },
+    {
+      "id": "varying",
+      "chapter": 4,
+      "title": "变额寿险",
+      "aliases": [
+        "递增",
+        "递减",
+        "变额人寿保险"
+      ],
+      "needs": [
+        "term"
+      ],
+      "idea": "先写明每个保单年度的保额。递增寿险可以按死亡所在年度的序号给付。",
+      "formula": "E[Z]=\\sum_{k=0}^{n-1}b_{k+1}v^{k+1}{}_kp_x q_{x+k}",
+      "proof": "把每一年度的单位死亡给付现值乘当年的保额。标准递增为 $b_{k+1}=k+1$，递减为 $n-k$。\n\n用终身递增险检查折现时点。把每年的保额先拆出 1，剩余部分只有活到次年才开始，届时从 1 重新递增。\n\n$$(IA)_x=A_x+vp_x(IA)_{x+1}.$$\n\n反推下一年龄的现值时要同时除以 $v$ 和 $p_x$，只除以生存概率会少算一年的利息。",
+      "example": "三年递减寿险的保额为 3、2、1。若第二年死亡的无条件概率为 0.1，$v=0.9$，该项贡献为 0.162。",
+      "pitfall": "保单年度从 1 开始，整年余寿从 0 开始。",
+      "ask": "第五年死亡，标准递增险付几单位？",
+      "answer": "已过四整年，按第五年保额付 5 单位。"
+    },
+    {
+      "id": "uddclaim",
+      "chapter": 4,
+      "title": "年末付与即付换算",
+      "aliases": [
+        "UDD",
+        "均匀分布",
+        "换算"
+      ],
+      "needs": [
+        "instant",
+        "varying"
+      ],
+      "idea": "各年龄年内死亡均匀分布且同一年度内保额不变时，可用统一系数调整支付时间。",
+      "formula": "\\bar A=\\frac{i}{\\delta}A,\\qquad \\delta=\\ln(1+i)",
+      "proof": "同一死亡年内，设死亡位置为 $s$。即付比年末付多出因子 $(1+i)^{1-s}$，在 0 到 1 上取均值得到 $i/\\delta$。",
+      "example": "年利率 5% 时，换算系数约 1.0248。年末付现值 0.4 对应即付约 0.4099。",
+      "pitfall": "只对符合假设的死亡给付换算，满期金时点不变。",
+      "ask": "零利率时如何处理这个比值？",
+      "answer": "取极限 1。没有利息时，付款早晚不改变现值。"
+    }
+  ],
+  "concepts": {
+    "present": {
+      "english": "Present value of benefits",
+      "variables": [
+        "pay",
+        "BT",
+        "Z",
+        "v",
+        "i"
+      ],
+      "unit": "money",
+      "condition": "给定现金流、时点及利率",
+      "boundary": "现值是随机量，精算现值是其期望",
+      "timeline": "从实际给付时点折至签单",
+      "related": [
+        "balance",
+        "stream"
+      ]
+    },
+    "pure": {
+      "english": "Pure endowment",
+      "variables": [
+        "E",
+        "v",
+        "n",
+        "tp",
+        "Z"
+      ],
+      "unit": "factor",
+      "condition": "仅满期生存且给付固定金额",
+      "boundary": "金额乘单位因子；现值方差中给付和折现因子都要平方，单位元²",
+      "timeline": "仅在时刻n给付",
+      "related": [
+        "conditional",
+        "immediate",
+        "accumulation"
+      ]
+    },
+    "term": {
+      "english": "Term insurance",
+      "variables": [
+        "term",
+        "v",
+        "k",
+        "n",
+        "tp",
+        "q",
+        "b"
+      ],
+      "unit": "factor",
+      "condition": "期限内身故，死亡年度末等额给付",
+      "boundary": "首年生存到年初的概率为1；满期生存不付，整单结果乘保额",
+      "timeline": "第k+1个保单年度末折现k+1年",
+      "related": [
+        "deferred",
+        "dueann",
+        "annualpremium"
+      ],
+      "calculator": {
+        "unit": "money",
+        "places": 2,
+        "years": [
+          2,
+          10
+        ]
+      }
+    },
+    "instant": {
+      "english": "Immediate death benefit",
+      "variables": [
+        "instant",
+        "delta",
+        "tp",
+        "mu"
+      ],
+      "unit": "factor",
+      "condition": "连续死亡模型，身故即付",
+      "boundary": "用生存概率乘死亡力得到密度，不能直接用年死亡概率替代",
+      "timeline": "按实际身故时刻折现",
+      "related": [
+        "force",
+        "contvalue"
+      ]
+    },
+    "whole": {
+      "english": "Whole life insurance",
+      "variables": [
+        "A",
+        "v",
+        "q",
+        "p"
+      ],
+      "unit": "factor",
+      "condition": "终身保障，死亡年度末给付",
+      "boundary": "生存分支递推至下一年龄，不假定各年死亡概率相同",
+      "timeline": "两分支都先折回一年",
+      "related": [
+        "annualpremium",
+        "twin"
+      ]
+    },
+    "endowment": {
+      "english": "Endowment insurance",
+      "variables": [
+        "term",
+        "E",
+        "n",
+        "Z"
+      ],
+      "unit": "money",
+      "condition": "定期死亡与满期生存互斥，分别给定保额",
+      "boundary": "分别乘对应保额，不能重复计入满期生存",
+      "timeline": "死亡年度末或满期时",
+      "related": [
+        "endreserve"
+      ]
+    },
+    "delay": {
+      "english": "Deferred term insurance",
+      "variables": [
+        "wait",
+        "E",
+        "term",
+        "n"
+      ],
+      "unit": "factor",
+      "condition": "延期期间死亡不付",
+      "boundary": "先折现并计入生存，后段按到达年龄估值",
+      "timeline": "等待m年后再保n年",
+      "related": [
+        "deferred",
+        "limited"
+      ]
+    },
+    "subyear": {
+      "english": "Fractional benefit timing",
+      "variables": [
+        "freq",
+        "Tx",
+        "tau",
+        "v",
+        "Z"
+      ],
+      "unit": "factor",
+      "condition": "年内等分，单位保额，小期末支付",
+      "boundary": "取整公式按左闭右开小期，恰在分界死亡须核对合同",
+      "timeline": "按死亡所在小期的期末折现",
+      "related": [
+        "monthly"
+      ]
+    },
+    "varying": {
+      "english": "Varying insurance",
+      "variables": [
+        "b",
+        "k",
+        "v",
+        "tp",
+        "q"
+      ],
+      "unit": "money",
+      "condition": "逐年约定身故金额",
+      "boundary": "保额随死亡年度变化时不能统一提出求和",
+      "timeline": "第k+1年末支付该年保额",
+      "related": [
+        "varyingflow"
+      ]
+    },
+    "uddclaim": {
+      "english": "UDD payment conversion",
+      "variables": [
+        "i",
+        "delta",
+        "A",
+        "barA"
+      ],
+      "unit": "factor",
+      "condition": "年内死亡均匀，年内保额不变，利率固定；不能沿用常数死亡力假设",
+      "boundary": "零利率时换算系数取极限1，不能直接除以零",
+      "timeline": "同一死亡事件比较年末付与即付",
+      "related": [
+        "udd",
+        "semi"
+      ]
+    }
+  }
+}
