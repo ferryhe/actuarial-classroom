@@ -1448,6 +1448,1894 @@ const CARDS = [
   }
 ];
 
+const ONTOLOGY = {
+  "version": 1,
+  "course": "life",
+  "units": {
+    "prob": "概率（无量纲）",
+    "factor": "无量纲",
+    "year": "年",
+    "rate": "年⁻¹",
+    "people": "人",
+    "exposure": "人年",
+    "money": "元",
+    "variance": "元²",
+    "annual": "元/年",
+    "period": "元/期",
+    "count": "次",
+    "frequency": "次/年",
+    "moments": "一阶为年，二阶为年²",
+    "policies": "张"
+  },
+  "variables": {
+    "age": {
+      "symbol": "x",
+      "name": "到达年龄",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "t": {
+      "symbol": "t",
+      "name": "持续时间",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "n": {
+      "symbol": "n",
+      "name": "保险或观察期限",
+      "unit": "year",
+      "domain": "正值，逐年求和时为整数"
+    },
+    "k": {
+      "symbol": "k",
+      "name": "已过的整年数",
+      "unit": "year",
+      "domain": "非负整数，时刻k是第k+1个保单年度初"
+    },
+    "u": {
+      "symbol": "u",
+      "name": "等待期",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "offset": {
+      "symbol": "r",
+      "name": "年内起点",
+      "unit": "year",
+      "domain": "0至1之间"
+    },
+    "X": {
+      "symbol": "X",
+      "name": "出生起寿命",
+      "unit": "year",
+      "domain": "非负随机量"
+    },
+    "T": {
+      "symbol": "T(x)",
+      "name": "年龄x的余寿",
+      "unit": "year",
+      "domain": "条件为已生存至x"
+    },
+    "Tx": {
+      "symbol": "T_x",
+      "name": "余寿",
+      "unit": "year",
+      "domain": "非负随机量"
+    },
+    "K": {
+      "symbol": "K_x",
+      "name": "整年余寿",
+      "unit": "year",
+      "domain": "余寿向下取整"
+    },
+    "s": {
+      "symbol": "s(t)",
+      "name": "生存函数",
+      "unit": "prob",
+      "domain": "非增，取值在0至1之间"
+    },
+    "f": {
+      "symbol": "f_X(t)",
+      "name": "寿命密度",
+      "unit": "rate",
+      "domain": "非负，总积分为1"
+    },
+    "mu": {
+      "symbol": "\\mu",
+      "name": "死亡力",
+      "unit": "rate",
+      "domain": "非负，瞬时强度可大于1"
+    },
+    "haz": {
+      "symbol": "H",
+      "name": "累计死亡力",
+      "unit": "factor",
+      "domain": "区间死亡力的积分，非负"
+    },
+    "omega": {
+      "symbol": "w",
+      "name": "极限年龄",
+      "unit": "year",
+      "domain": "有限寿命模型的右端点"
+    },
+    "p": {
+      "symbol": "p_x",
+      "name": "一年生存概率",
+      "unit": "prob",
+      "domain": "等于1减同年度死亡概率"
+    },
+    "q": {
+      "symbol": "q_x",
+      "name": "一年死亡概率",
+      "unit": "prob",
+      "domain": "包含0和1两个端点"
+    },
+    "tp": {
+      "symbol": "{}_tp_x",
+      "name": "条件生存概率",
+      "unit": "prob",
+      "domain": "从x岁再生存t年，零时为1"
+    },
+    "tq": {
+      "symbol": "{}_tq_x",
+      "name": "条件死亡概率",
+      "unit": "prob",
+      "domain": "在随后t年内死亡，零时为0"
+    },
+    "defer": {
+      "symbol": "{}_{u\\mid{}t}q_x",
+      "name": "延期死亡概率",
+      "unit": "prob",
+      "domain": "从当前看，先活过u年再于t年内死亡"
+    },
+    "e": {
+      "symbol": "e_x",
+      "name": "整年平均余寿",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "ec": {
+      "symbol": "\\overset{\\circ}{e}_x",
+      "name": "完整平均余寿",
+      "unit": "year",
+      "domain": "非负"
+    },
+    "l": {
+      "symbol": "l_x",
+      "name": "表定生存人数",
+      "unit": "people",
+      "domain": "非负，可为期望人数"
+    },
+    "d": {
+      "symbol": "{}_td_x",
+      "name": "区间死亡人数",
+      "unit": "people",
+      "domain": "介于0和期初人数之间"
+    },
+    "group": {
+      "symbol": "\\mathcal{L}(x)",
+      "name": "实际生存人数",
+      "unit": "people",
+      "domain": "非负整数随机量"
+    },
+    "L": {
+      "symbol": "{}_tL_x",
+      "name": "区间生存人年",
+      "unit": "exposure",
+      "domain": "区间生存人数的积分"
+    },
+    "total": {
+      "symbol": "T_x",
+      "name": "总生存人年",
+      "unit": "exposure",
+      "domain": "从x岁至极限年龄累计"
+    },
+    "mx": {
+      "symbol": "{}_nm_x",
+      "name": "中心死亡率",
+      "unit": "rate",
+      "domain": "死亡人数除以正的暴露人年"
+    },
+    "ax": {
+      "symbol": "a(x)",
+      "name": "年内死亡者平均存活时间",
+      "unit": "year",
+      "domain": "以本年死亡为条件，介于0与1之间"
+    },
+    "sel": {
+      "symbol": "q_{[x]+r}",
+      "name": "选择死亡概率",
+      "unit": "prob",
+      "domain": "方括号标选择年龄，r是选择后年数"
+    },
+    "i": {
+      "symbol": "i",
+      "name": "年有效利率",
+      "unit": "factor",
+      "domain": "大于−1，按年计息"
+    },
+    "v": {
+      "symbol": "v",
+      "name": "年折现因子",
+      "unit": "factor",
+      "domain": "正值，等于1除以1加年有效利率"
+    },
+    "delta": {
+      "symbol": "\\delta",
+      "name": "利息力",
+      "unit": "rate",
+      "domain": "固定年利率下等于ln(1+i)"
+    },
+    "disc": {
+      "symbol": "d",
+      "name": "年有效贴现率",
+      "unit": "factor",
+      "domain": "等于1减v"
+    },
+    "pay": {
+      "symbol": "T",
+      "name": "保险给付时间",
+      "unit": "year",
+      "domain": "自签单起算，按合同取值"
+    },
+    "b": {
+      "symbol": "b",
+      "name": "死亡保险金",
+      "unit": "money",
+      "domain": "非负，按题意确定给付时点"
+    },
+    "BT": {
+      "symbol": "B_T",
+      "name": "给付额",
+      "unit": "money",
+      "domain": "按实际给付事件确定"
+    },
+    "S": {
+      "symbol": "S",
+      "name": "保额",
+      "unit": "money",
+      "domain": "非负"
+    },
+    "Z": {
+      "symbol": "Z",
+      "name": "给付现值",
+      "unit": "money",
+      "domain": "含生存或死亡条件的随机量"
+    },
+    "E": {
+      "symbol": "{}_nE_x",
+      "name": "单位纯生存保险现值因子",
+      "unit": "factor",
+      "domain": "折现乘生存概率"
+    },
+    "A": {
+      "symbol": "A_x",
+      "name": "单位年末付终身险精算现值",
+      "unit": "factor",
+      "domain": "按死亡年度末折现"
+    },
+    "term": {
+      "symbol": "A_{x:n}^{D}",
+      "name": "单位定期死亡险精算现值",
+      "unit": "factor",
+      "domain": "仅计期限内身故"
+    },
+    "barA": {
+      "symbol": "\\bar{A}_x",
+      "name": "单位即付终身险精算现值",
+      "unit": "factor",
+      "domain": "按死亡时刻折现"
+    },
+    "instant": {
+      "symbol": "\\bar{A}_{x:n}^{D}",
+      "name": "单位即付定期险精算现值",
+      "unit": "factor",
+      "domain": "按期限内死亡时刻折现"
+    },
+    "freq": {
+      "symbol": "m",
+      "name": "年给付频率",
+      "unit": "frequency",
+      "domain": "正整数"
+    },
+    "tau": {
+      "symbol": "\\tau",
+      "name": "分段给付时刻",
+      "unit": "year",
+      "domain": "约定小期末"
+    },
+    "wait": {
+      "symbol": "m",
+      "name": "延期年数",
+      "unit": "year",
+      "domain": "非负整数"
+    },
+    "c": {
+      "symbol": "c_j",
+      "name": "第j笔生存给付",
+      "unit": "money",
+      "domain": "在给付时仍生存才支付"
+    },
+    "Y": {
+      "symbol": "Y",
+      "name": "生存给付现值",
+      "unit": "money",
+      "domain": "随机量，包含各笔生存条件"
+    },
+    "a": {
+      "symbol": "\\ddot{a}_x",
+      "name": "单位期初终身年金因子",
+      "unit": "factor",
+      "domain": "含时刻0的一笔"
+    },
+    "due": {
+      "symbol": "\\ddot{a}_{x:n}",
+      "name": "单位期初定期年金因子",
+      "unit": "factor",
+      "domain": "首笔在时刻0"
+    },
+    "imm": {
+      "symbol": "a_{x:n}",
+      "name": "单位期末定期年金因子",
+      "unit": "factor",
+      "domain": "不含时刻0"
+    },
+    "abar": {
+      "symbol": "\\bar{a}_x",
+      "name": "连续终身年金因子",
+      "unit": "year",
+      "domain": "单位年支付率"
+    },
+    "temp": {
+      "symbol": "\\bar{a}_{x:n}",
+      "name": "连续定期年金因子",
+      "unit": "year",
+      "domain": "单位年支付率"
+    },
+    "acc": {
+      "symbol": "{}_nS_x",
+      "name": "精算终值因子",
+      "unit": "factor",
+      "domain": "纯生存现值因子的倒数"
+    },
+    "N": {
+      "symbol": "N",
+      "name": "偿还期数",
+      "unit": "count",
+      "domain": "正整数随机量"
+    },
+    "coupon": {
+      "symbol": "C_j",
+      "name": "当期票息",
+      "unit": "money",
+      "domain": "按偿还约定支付"
+    },
+    "redeem": {
+      "symbol": "R_N",
+      "name": "偿还额",
+      "unit": "money",
+      "domain": "在偿还时支付"
+    },
+    "price": {
+      "symbol": "P",
+      "name": "债券价格",
+      "unit": "money",
+      "domain": "现金流期望现值"
+    },
+    "loss": {
+      "symbol": "L",
+      "name": "签单时未来损失",
+      "unit": "money",
+      "domain": "支出现值减收入现值，可负"
+    },
+    "premium": {
+      "symbol": "P",
+      "name": "均衡净保费",
+      "unit": "period",
+      "domain": "每个约定缴费时点的金额"
+    },
+    "annY": {
+      "symbol": "Y",
+      "name": "单位保费流随机现值因子",
+      "unit": "factor",
+      "domain": "不含每期保费金额"
+    },
+    "var": {
+      "symbol": "\\sigma^2",
+      "name": "单张损失方差",
+      "unit": "variance",
+      "domain": "非负"
+    },
+    "single": {
+      "symbol": "\\Pi",
+      "name": "趸缴净保费",
+      "unit": "money",
+      "domain": "签单时一次收取"
+    },
+    "flow": {
+      "symbol": "\\bar{P}",
+      "name": "连续净保费率",
+      "unit": "annual",
+      "domain": "在保期间按年计"
+    },
+    "annual": {
+      "symbol": "P_x",
+      "name": "年净保费",
+      "unit": "annual",
+      "domain": "按年缴纳，须区分单位与整单"
+    },
+    "semi": {
+      "symbol": "P_x^*",
+      "name": "半连续年净保费",
+      "unit": "annual",
+      "domain": "每年期初在保时缴纳"
+    },
+    "G": {
+      "symbol": "G",
+      "name": "均衡毛保费",
+      "unit": "period",
+      "domain": "含费用"
+    },
+    "B": {
+      "symbol": "B",
+      "name": "给付期望现值",
+      "unit": "money",
+      "domain": "与费用、保费取同一估值时点"
+    },
+    "C": {
+      "symbol": "C",
+      "name": "费用期望现值",
+      "unit": "money",
+      "domain": "各期费用按发生条件折现后求期望"
+    },
+    "F": {
+      "symbol": "F",
+      "name": "固定费用现值",
+      "unit": "money",
+      "domain": "不随毛保费变动"
+    },
+    "af": {
+      "symbol": "\\ddot{a}",
+      "name": "缴费年金因子",
+      "unit": "factor",
+      "domain": "每期单位保费的期望现值"
+    },
+    "beta": {
+      "symbol": "\\beta",
+      "name": "按毛保费计费的比例",
+      "unit": "factor",
+      "domain": "非负，按每期实际保费计"
+    },
+    "first": {
+      "symbol": "\\beta_0",
+      "name": "首期佣金率",
+      "unit": "factor",
+      "domain": "首期毛保费的非负比例"
+    },
+    "renew": {
+      "symbol": "\\beta_r",
+      "name": "续期佣金率",
+      "unit": "factor",
+      "domain": "每笔续期毛保费的非负比例"
+    },
+    "alpha": {
+      "symbol": "\\alpha",
+      "name": "按保额计费比例",
+      "unit": "factor",
+      "domain": "非负"
+    },
+    "fixed": {
+      "symbol": "f",
+      "name": "当期固定费用",
+      "unit": "money",
+      "domain": "按发生期计"
+    },
+    "h": {
+      "symbol": "h",
+      "name": "估值时刻",
+      "unit": "year",
+      "domain": "已过整年数，条件为仍在保"
+    },
+    "future": {
+      "symbol": "L_h",
+      "name": "未来损失",
+      "unit": "money",
+      "domain": "估值时点的随机量，可负"
+    },
+    "zh": {
+      "symbol": "Z_h",
+      "name": "未来给付现值",
+      "unit": "money",
+      "domain": "折至时刻h"
+    },
+    "yh": {
+      "symbol": "Y_h",
+      "name": "未来保费现值",
+      "unit": "money",
+      "domain": "含实际保费金额"
+    },
+    "j": {
+      "symbol": "j",
+      "name": "估值后经过的整年数",
+      "unit": "year",
+      "domain": "非负整数"
+    },
+    "pi": {
+      "symbol": "\\pi_h",
+      "name": "当期保费",
+      "unit": "money",
+      "domain": "时刻h在保时收取"
+    },
+    "V": {
+      "symbol": "V_h",
+      "name": "期初准备金",
+      "unit": "money",
+      "domain": "在保条件下未来损失的期望，可负"
+    },
+    "next": {
+      "symbol": "V_{h+1}",
+      "name": "次年初准备金",
+      "unit": "money",
+      "domain": "生存分支的条件均值"
+    },
+    "R": {
+      "symbol": "R",
+      "name": "风险净额",
+      "unit": "money",
+      "domain": "死亡给付减生存准备金，可负"
+    },
+    "I": {
+      "symbol": "I",
+      "name": "年内死亡指示量",
+      "unit": "factor",
+      "domain": "死亡为1，生存为0"
+    },
+    "lambda": {
+      "symbol": "\\Lambda_h",
+      "name": "年度随机损失",
+      "unit": "money",
+      "domain": "正负取决于分支，方差单位为元²"
+    },
+    "W": {
+      "symbol": "W_h",
+      "name": "未来损失条件方差",
+      "unit": "variance",
+      "domain": "非负"
+    },
+    "vk": {
+      "symbol": "V_k",
+      "name": "时刻k准备金",
+      "unit": "money",
+      "domain": "当期缴费前，在保条件下取期望"
+    },
+    "nextk": {
+      "symbol": "V_{k+1}",
+      "name": "下一期准备金",
+      "unit": "money",
+      "domain": "生存至下一期的准备金"
+    },
+    "pk": {
+      "symbol": "P_k",
+      "name": "本期保费",
+      "unit": "money",
+      "domain": "约定本期实际缴纳的金额"
+    },
+    "limit": {
+      "symbol": "h",
+      "name": "缴费年限",
+      "unit": "year",
+      "domain": "正整数，最后缴费时刻为h−1"
+    },
+    "rem": {
+      "symbol": "r_k",
+      "name": "剩余缴费期数",
+      "unit": "count",
+      "domain": "不低于0"
+    },
+    "fund": {
+      "symbol": "F_k",
+      "name": "群体基金",
+      "unit": "money",
+      "domain": "期初缴费前的总额"
+    },
+    "nk": {
+      "symbol": "N_k",
+      "name": "在保人数",
+      "unit": "people",
+      "domain": "期初存续"
+    },
+    "dk": {
+      "symbol": "D_{k+1}",
+      "name": "本年死亡人数",
+      "unit": "people",
+      "domain": "介于0和期初在保人数之间"
+    },
+    "lt": {
+      "symbol": "L_t",
+      "name": "连续模型未来损失",
+      "unit": "money",
+      "domain": "时刻t仍生存条件下的随机量"
+    },
+    "vt": {
+      "symbol": "V(t)",
+      "name": "连续准备金",
+      "unit": "money",
+      "domain": "时刻t仍生存时未来损失的条件期望"
+    },
+    "bt": {
+      "symbol": "b_t",
+      "name": "即付身故金",
+      "unit": "money",
+      "domain": "死亡时刻由合同确定"
+    },
+    "pit": {
+      "symbol": "\\pi_t",
+      "name": "连续保费率",
+      "unit": "annual",
+      "domain": "按年计的瞬时收入率"
+    },
+    "slope": {
+      "symbol": "V'(t)",
+      "name": "准备金瞬时变化率",
+      "unit": "annual",
+      "domain": "可正、负或零"
+    },
+    "income": {
+      "symbol": "c",
+      "name": "年收入率",
+      "unit": "annual",
+      "domain": "非负"
+    },
+    "death": {
+      "name": "自签单至死亡的时间",
+      "symbol": "T",
+      "unit": "year",
+      "domain": "在估值时仍生存，死亡时刻晚于估值时刻"
+    },
+    "groupN": {
+      "name": "保单张数",
+      "symbol": "N",
+      "unit": "policies",
+      "domain": "正整数"
+    }
+  },
+  "concepts": {
+    "survival": {
+      "english": "Survival function",
+      "variables": [
+        "X",
+        "t",
+        "s",
+        "f"
+      ],
+      "unit": "prob",
+      "condition": "连续非负寿命，有密度时可用积分",
+      "boundary": "生存函数从1降至0，端点有原子时按严格大于定义",
+      "timeline": "自出生起算",
+      "related": [
+        "pure"
+      ]
+    },
+    "force": {
+      "english": "Force of mortality",
+      "variables": [
+        "s",
+        "f",
+        "mu",
+        "haz"
+      ],
+      "unit": "rate",
+      "condition": "生存函数为正且可微",
+      "boundary": "累计死亡力无量纲，生存函数为零处不取对数",
+      "timeline": "瞬时强度与区间积分分开",
+      "related": [
+        "instant",
+        "timing"
+      ]
+    },
+    "moments": {
+      "english": "Lifetime moments",
+      "variables": [
+        "X",
+        "K",
+        "s",
+        "ec",
+        "e"
+      ],
+      "unit": "moments",
+      "condition": "非负寿命，所求矩有限",
+      "boundary": "连续尾积分与整数尾和分别使用，不能把均值取整",
+      "timeline": "从出生到死亡",
+      "related": [
+        "pooling"
+      ]
+    },
+    "laws": {
+      "english": "Mortality laws",
+      "variables": [
+        "mu",
+        "t",
+        "omega"
+      ],
+      "unit": "rate",
+      "condition": "先明确死亡力模型及参数",
+      "boundary": "死亡力非负，均匀寿命模型不能越过极限年龄",
+      "timeline": "模型自出生按年龄计",
+      "related": [
+        "timing"
+      ]
+    },
+    "conditional": {
+      "english": "Conditional survival",
+      "variables": [
+        "age",
+        "T",
+        "s",
+        "tp",
+        "tq",
+        "mu"
+      ],
+      "unit": "prob",
+      "condition": "已生存至x岁且该事件概率为正",
+      "boundary": "生存与死亡概率互补，条件密度单位为年⁻¹",
+      "timeline": "从x岁重置时间原点",
+      "related": [
+        "pure",
+        "conditionalLoss"
+      ]
+    },
+    "deferred": {
+      "english": "Deferred mortality",
+      "variables": [
+        "u",
+        "t",
+        "tp",
+        "tq",
+        "defer"
+      ],
+      "unit": "prob",
+      "condition": "等待期与观察期相接",
+      "boundary": "生存事件嵌套，可作差，不要求独立",
+      "timeline": "先等u年，再观察t年",
+      "related": [
+        "term",
+        "delay"
+      ]
+    },
+    "expectation": {
+      "english": "Expected future lifetime",
+      "variables": [
+        "T",
+        "K",
+        "e",
+        "ec",
+        "tp"
+      ],
+      "unit": "moments",
+      "condition": "在x岁仍生存且所求矩有限",
+      "boundary": "递推先乘一年生存概率，二阶矩须另算",
+      "timeline": "整年余寿只计满年",
+      "related": [
+        "continuous"
+      ]
+    },
+    "cohort": {
+      "english": "Survivorship group",
+      "variables": [
+        "group",
+        "l",
+        "d",
+        "q",
+        "s"
+      ],
+      "unit": "people",
+      "condition": "同一初始群体及生存规律",
+      "boundary": "期望人数可非整数，实际人数为随机量",
+      "timeline": "按到达年龄统计",
+      "related": [
+        "fund"
+      ]
+    },
+    "table": {
+      "english": "Life table exposure",
+      "variables": [
+        "l",
+        "L",
+        "total",
+        "ec"
+      ],
+      "unit": "exposure",
+      "condition": "生存群及年龄口径一致",
+      "boundary": "人年是人数对时间积分，平均余寿另除以生存人数",
+      "timeline": "区间人年与此后全部人年分开",
+      "related": [
+        "tablesum"
+      ]
+    },
+    "rate": {
+      "english": "Central death rate",
+      "variables": [
+        "mx",
+        "d",
+        "L",
+        "ax",
+        "q"
+      ],
+      "unit": "rate",
+      "condition": "区间暴露人年为正",
+      "boundary": "无死亡时死亡者的条件均值无定义，中心率仍可为零",
+      "timeline": "观察期与死亡人数对应",
+      "related": [
+        "instant"
+      ]
+    },
+    "udd": {
+      "english": "Uniform distribution of deaths",
+      "variables": [
+        "q",
+        "p",
+        "t",
+        "offset",
+        "l",
+        "tq",
+        "mu"
+      ],
+      "unit": "prob",
+      "condition": "同一整岁年度内，生存人数线性插值；区别于 CFM 的指数插值",
+      "boundary": "起点生存比例须为正，终点不超过1年；年末概率可取端点，死亡力不延伸至右端点",
+      "timeline": "从年初或已知生存的年内起点计时",
+      "related": [
+        "uddclaim",
+        "monthly"
+      ],
+      "calculator": {
+        "unit": "prob",
+        "places": 4,
+        "bounds": [
+          0,
+          1
+        ]
+      },
+      "terms": [
+        "UDD"
+      ]
+    },
+    "cfm": {
+      "english": "Constant force of mortality",
+      "variables": [
+        "p",
+        "tp",
+        "mu",
+        "offset",
+        "t"
+      ],
+      "unit": "prob",
+      "condition": "同一年度内死亡力恒定，年生存概率为正；区别于 UDD 的线性插值",
+      "boundary": "跨年度分段相乘，年生存概率为零时无有限常数死亡力",
+      "timeline": "按实际时间长度取幂",
+      "related": [
+        "timing",
+        "uddclaim"
+      ],
+      "terms": [
+        "CFM"
+      ]
+    },
+    "balducci": {
+      "english": "Balducci assumption",
+      "variables": [
+        "l",
+        "p",
+        "q",
+        "tp",
+        "mu"
+      ],
+      "unit": "prob",
+      "condition": "比较 UDD、CFM 和 Balducci，同一年度两端生存人数均为正",
+      "boundary": "比较须固定相同端点，零死亡时三种插值相等",
+      "timeline": "只在本年度内插值",
+      "related": [
+        "monthly"
+      ],
+      "terms": [
+        "Balducci",
+        "巴尔杜奇"
+      ]
+    },
+    "select": {
+      "english": "Select and ultimate tables",
+      "variables": [
+        "sel",
+        "l",
+        "tp"
+      ],
+      "unit": "prob",
+      "condition": "选择年龄、经过年数及选择期已知",
+      "boundary": "选择期届满才可直接用终极率",
+      "timeline": "经过年数从选择日算起",
+      "related": [
+        "tablesum"
+      ],
+      "terms": [
+        "选择生命表"
+      ]
+    },
+    "present": {
+      "english": "Present value of benefits",
+      "variables": [
+        "pay",
+        "BT",
+        "Z",
+        "v",
+        "i"
+      ],
+      "unit": "money",
+      "condition": "给定现金流、时点及利率",
+      "boundary": "现值是随机量，精算现值是其期望",
+      "timeline": "从实际给付时点折至签单",
+      "related": [
+        "balance",
+        "stream"
+      ]
+    },
+    "pure": {
+      "english": "Pure endowment",
+      "variables": [
+        "E",
+        "v",
+        "n",
+        "tp",
+        "Z"
+      ],
+      "unit": "factor",
+      "condition": "仅满期生存且给付固定金额",
+      "boundary": "金额乘单位因子；现值方差中给付和折现因子都要平方，单位元²",
+      "timeline": "仅在时刻n给付",
+      "related": [
+        "conditional",
+        "immediate",
+        "accumulation"
+      ]
+    },
+    "term": {
+      "english": "Term insurance",
+      "variables": [
+        "term",
+        "v",
+        "k",
+        "n",
+        "tp",
+        "q",
+        "b"
+      ],
+      "unit": "factor",
+      "condition": "期限内身故，死亡年度末等额给付",
+      "boundary": "首年生存到年初的概率为1；满期生存不付，整单结果乘保额",
+      "timeline": "第k+1个保单年度末折现k+1年",
+      "related": [
+        "deferred",
+        "dueann",
+        "annualpremium"
+      ],
+      "calculator": {
+        "unit": "money",
+        "places": 2,
+        "years": [
+          2,
+          10
+        ]
+      }
+    },
+    "instant": {
+      "english": "Immediate death benefit",
+      "variables": [
+        "instant",
+        "delta",
+        "tp",
+        "mu"
+      ],
+      "unit": "factor",
+      "condition": "连续死亡模型，身故即付",
+      "boundary": "用生存概率乘死亡力得到密度，不能直接用年死亡概率替代",
+      "timeline": "按实际身故时刻折现",
+      "related": [
+        "force",
+        "contvalue"
+      ]
+    },
+    "whole": {
+      "english": "Whole life insurance",
+      "variables": [
+        "A",
+        "v",
+        "q",
+        "p"
+      ],
+      "unit": "factor",
+      "condition": "终身保障，死亡年度末给付",
+      "boundary": "生存分支递推至下一年龄，不假定各年死亡概率相同",
+      "timeline": "两分支都先折回一年",
+      "related": [
+        "annualpremium",
+        "twin"
+      ]
+    },
+    "endowment": {
+      "english": "Endowment insurance",
+      "variables": [
+        "term",
+        "E",
+        "n",
+        "Z"
+      ],
+      "unit": "money",
+      "condition": "定期死亡与满期生存互斥，分别给定保额",
+      "boundary": "分别乘对应保额，不能重复计入满期生存",
+      "timeline": "死亡年度末或满期时",
+      "related": [
+        "endreserve"
+      ]
+    },
+    "delay": {
+      "english": "Deferred term insurance",
+      "variables": [
+        "wait",
+        "E",
+        "term",
+        "n"
+      ],
+      "unit": "factor",
+      "condition": "延期期间死亡不付",
+      "boundary": "先折现并计入生存，后段按到达年龄估值",
+      "timeline": "等待m年后再保n年",
+      "related": [
+        "deferred",
+        "limited"
+      ]
+    },
+    "subyear": {
+      "english": "Fractional benefit timing",
+      "variables": [
+        "freq",
+        "Tx",
+        "tau",
+        "v",
+        "Z"
+      ],
+      "unit": "factor",
+      "condition": "年内等分，单位保额，小期末支付",
+      "boundary": "取整公式按左闭右开小期，恰在分界死亡须核对合同",
+      "timeline": "按死亡所在小期的期末折现",
+      "related": [
+        "monthly"
+      ]
+    },
+    "varying": {
+      "english": "Varying insurance",
+      "variables": [
+        "b",
+        "k",
+        "v",
+        "tp",
+        "q"
+      ],
+      "unit": "money",
+      "condition": "逐年约定身故金额",
+      "boundary": "保额随死亡年度变化时不能统一提出求和",
+      "timeline": "第k+1年末支付该年保额",
+      "related": [
+        "varyingflow"
+      ]
+    },
+    "uddclaim": {
+      "english": "UDD payment conversion",
+      "variables": [
+        "i",
+        "delta",
+        "A",
+        "barA"
+      ],
+      "unit": "factor",
+      "condition": "年内死亡均匀，年内保额不变，利率固定；不能沿用常数死亡力假设",
+      "boundary": "零利率时换算系数取极限1，不能直接除以零",
+      "timeline": "同一死亡事件比较年末付与即付",
+      "related": [
+        "udd",
+        "semi"
+      ]
+    },
+    "stream": {
+      "english": "Life contingent payments",
+      "variables": [
+        "Y",
+        "c",
+        "v",
+        "tp"
+      ],
+      "unit": "money",
+      "condition": "每笔给付以对应时点生存为条件",
+      "boundary": "期望可逐项相加，无须各笔独立",
+      "timeline": "每笔从自身时点折回",
+      "related": [
+        "present",
+        "balance"
+      ]
+    },
+    "accumulation": {
+      "english": "Actuarial accumulation",
+      "variables": [
+        "acc",
+        "E",
+        "n",
+        "tp",
+        "i"
+      ],
+      "unit": "factor",
+      "condition": "满期生存者分摊累积资金",
+      "boundary": "满期生存概率为零时无有限倒数",
+      "timeline": "签单时单位投入折算至满期",
+      "related": [
+        "pure"
+      ]
+    },
+    "continuous": {
+      "english": "Continuous life annuity",
+      "variables": [
+        "temp",
+        "delta",
+        "tp",
+        "n"
+      ],
+      "unit": "year",
+      "condition": "生存期间按单位年率连续支付",
+      "boundary": "积分给出年金因子，乘年支付率后才是金额",
+      "timeline": "从0积至死亡或满期",
+      "related": [
+        "expectation",
+        "flowpremium"
+      ]
+    },
+    "twin": {
+      "english": "Insurance annuity identity",
+      "variables": [
+        "A",
+        "a",
+        "disc",
+        "barA",
+        "delta",
+        "abar"
+      ],
+      "unit": "factor",
+      "condition": "同一生命、利率和终身保障",
+      "boundary": "年末保险对应期初年金，即付对应连续年金；零利率不除以利率",
+      "timeline": "同一签单时刻估值",
+      "related": [
+        "whole",
+        "lossvar"
+      ]
+    },
+    "dueann": {
+      "english": "Annuity due",
+      "variables": [
+        "due",
+        "k",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "逐年期初生存给付",
+      "boundary": "首笔必付，末笔只需生存n−1年；整单现值乘每笔金额",
+      "timeline": "时刻0至n−1对应第1至第n个年度初",
+      "related": [
+        "term",
+        "annualpremium",
+        "limited"
+      ],
+      "calculator": {
+        "unit": "money",
+        "places": 6,
+        "years": [
+          2,
+          10
+        ]
+      }
+    },
+    "immediate": {
+      "english": "Annuity immediate",
+      "variables": [
+        "imm",
+        "due",
+        "E",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "同期限、同金额，将期末付改为期初付",
+      "boundary": "期末改期初，新减旧为首笔减满期给付期望现值，仅当满期单位生存现值小于1时严格增加",
+      "timeline": "期末付在1至n，期初付在0至n−1",
+      "related": [
+        "pure"
+      ]
+    },
+    "monthly": {
+      "english": "Fractional annuity",
+      "variables": [
+        "freq",
+        "n",
+        "v",
+        "tp"
+      ],
+      "unit": "factor",
+      "condition": "年总额为1，每小期初给付等份",
+      "boundary": "非整数年龄需指定插值假设，不能默认均匀死亡",
+      "timeline": "第j笔从零编号，时刻j除以m",
+      "related": [
+        "udd",
+        "subyear"
+      ]
+    },
+    "bond": {
+      "english": "Callable bond",
+      "variables": [
+        "price",
+        "N",
+        "coupon",
+        "redeem",
+        "v"
+      ],
+      "unit": "money",
+      "condition": "给定偿还机制和现金流",
+      "boundary": "偿还后无后续票息，末期票息按合约计",
+      "timeline": "逐期折至估值日",
+      "related": [
+        "present"
+      ],
+      "terms": [
+        "债券定价"
+      ]
+    },
+    "tablesum": {
+      "english": "Life table annuity",
+      "variables": [
+        "l",
+        "k",
+        "v",
+        "due"
+      ],
+      "unit": "factor",
+      "condition": "同一生命表，起始人数为正",
+      "boundary": "每期人数都除以同一起始人数",
+      "timeline": "从起始年龄至最后一个给付年初",
+      "related": [
+        "table",
+        "select"
+      ]
+    },
+    "balance": {
+      "english": "Equivalence principle",
+      "variables": [
+        "loss",
+        "Z",
+        "premium",
+        "annY"
+      ],
+      "unit": "period",
+      "condition": "收入与支出期望现值相等",
+      "boundary": "单位保费流的期望现值为正；期望损失为零不保证逐单为零",
+      "timeline": "同一签单日估值",
+      "related": [
+        "present",
+        "stream",
+        "future"
+      ]
+    },
+    "pooling": {
+      "english": "Risk pooling",
+      "variables": [
+        "loss",
+        "groupN",
+        "var"
+      ],
+      "unit": "variance",
+      "condition": "同方差且两两不相关时可直接除以保单数",
+      "boundary": "有相关性须计入全部协方差，平均损失与总损失方差不同",
+      "timeline": "各单同一估值时点",
+      "related": [
+        "hatten"
+      ],
+      "terms": [
+        "保单组合方差"
+      ]
+    },
+    "single": {
+      "english": "Single net premium",
+      "variables": [
+        "single",
+        "Z",
+        "loss"
+      ],
+      "unit": "money",
+      "condition": "签单时一次缴清固定保费",
+      "boundary": "减去常数不改变方差，方差单位元²",
+      "timeline": "签单时缴费，未来给付折回",
+      "related": [
+        "present"
+      ]
+    },
+    "flowpremium": {
+      "english": "Continuous net premium",
+      "variables": [
+        "barA",
+        "abar",
+        "flow"
+      ],
+      "unit": "annual",
+      "condition": "即付终身险，生存时连续缴费",
+      "boundary": "连续年金因子有限且为正；单位保额结果按保额放大",
+      "timeline": "死亡时停止缴费",
+      "related": [
+        "continuous",
+        "contwhole"
+      ]
+    },
+    "lossvar": {
+      "english": "Continuous loss variance",
+      "variables": [
+        "loss",
+        "flow",
+        "delta",
+        "Z"
+      ],
+      "unit": "variance",
+      "condition": "单位保额、恒定非零利息力、完全连续终身险",
+      "boundary": "方差的倍数要平方，零利息力改从原始现金流推导",
+      "timeline": "保费连续缴至死亡",
+      "related": [
+        "twin"
+      ]
+    },
+    "annualpremium": {
+      "english": "Fully discrete net premium",
+      "variables": [
+        "A",
+        "a",
+        "annual",
+        "S",
+        "q",
+        "v"
+      ],
+      "unit": "annual",
+      "condition": "终身保险，年初在保缴费，死亡年度末支付",
+      "boundary": "简化为保额乘v乘q须各年龄年死亡概率恒定且级数收敛，不适用于限缴",
+      "timeline": "同年保费在年初，保险金在年末",
+      "related": [
+        "whole",
+        "dueann",
+        "gross",
+        "term"
+      ],
+      "calculator": {
+        "unit": "annual",
+        "places": 2
+      }
+    },
+    "semi": {
+      "english": "Semi-continuous insurance",
+      "variables": [
+        "barA",
+        "a",
+        "semi"
+      ],
+      "unit": "annual",
+      "condition": "死亡即付，按年期初缴费",
+      "boundary": "分母为离散期初年金，不能换成连续年金",
+      "timeline": "保费与保险金时点不同",
+      "related": [
+        "uddclaim",
+        "dueann"
+      ]
+    },
+    "gross": {
+      "english": "Gross premium",
+      "variables": [
+        "G",
+        "premium",
+        "B",
+        "C",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "各项收入和费用按相同基础估值",
+      "boundary": "缴费因子为正，费用依赖毛保费时须联立求解",
+      "timeline": "签单时平衡全部期望现值",
+      "related": [
+        "balance"
+      ],
+      "terms": [
+        "毛保费"
+      ]
+    },
+    "expense": {
+      "english": "Expense basis",
+      "variables": [
+        "fixed",
+        "alpha",
+        "S",
+        "beta",
+        "G"
+      ],
+      "unit": "money",
+      "condition": "辨明固定、按保额、按保费三类基数",
+      "boundary": "当期费用不能直接当作所有期间的费用现值",
+      "timeline": "按发生期计费后再折现",
+      "related": [
+        "stream"
+      ]
+    },
+    "renewal": {
+      "english": "Initial and renewal expenses",
+      "variables": [
+        "C",
+        "fixed",
+        "af"
+      ],
+      "unit": "money",
+      "condition": "首期确定收取，其后随缴费发生",
+      "boundary": "期初年金因子扣除1才是续期因子，只有首期时续期为零",
+      "timeline": "首期在时刻0",
+      "related": [
+        "dueann"
+      ]
+    },
+    "proportional": {
+      "english": "Proportional expenses",
+      "variables": [
+        "G",
+        "B",
+        "F",
+        "beta",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "各期均按当期毛保费的相同比例计费",
+      "boundary": "扣费后缴费因子须为正；每期费用乘缴费因子才是总费用现值",
+      "timeline": "费用与保费同一期发生",
+      "related": [
+        "balance",
+        "dueann"
+      ]
+    },
+    "initial": {
+      "english": "First-year commission",
+      "variables": [
+        "G",
+        "B",
+        "F",
+        "first",
+        "renew",
+        "af"
+      ],
+      "unit": "period",
+      "condition": "首期必缴，首续期佣金分别按当期毛保费计",
+      "boundary": "缴费因子至少为1，扣佣后有效因子为正，首期比例可低于续期",
+      "timeline": "首期单列，续期从时刻1起",
+      "related": [
+        "dueann",
+        "balance"
+      ],
+      "calculator": {
+        "unit": "period",
+        "places": 2
+      },
+      "terms": [
+        "首年额外佣金"
+      ]
+    },
+    "future": {
+      "english": "Prospective loss",
+      "variables": [
+        "future",
+        "zh",
+        "yh",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "以估值时仍在保为条件",
+      "boundary": "保费现值包含保费金额，损失随机，准备金取条件期望",
+      "timeline": "时刻h收取本期保费前",
+      "related": [
+        "balance",
+        "contloss"
+      ]
+    },
+    "conditionalLoss": {
+      "english": "Survival conditioning",
+      "variables": [
+        "K",
+        "h",
+        "j",
+        "tp",
+        "q"
+      ],
+      "unit": "prob",
+      "condition": "已活过h年，条件事件概率为正",
+      "boundary": "从到达年龄计算，不重复乘过去生存概率",
+      "timeline": "第h+j+1年度内死亡",
+      "related": [
+        "conditional"
+      ]
+    },
+    "pathloss": {
+      "english": "Loss by year of death",
+      "variables": [
+        "future",
+        "b",
+        "v",
+        "j",
+        "pi",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "当年年初在保缴费，死亡年末给付",
+      "boundary": "死亡年度初仍缴费，若已停缴则当期保费为零",
+      "timeline": "折现原点为h，死亡给付折j+1年",
+      "related": [
+        "term",
+        "limited"
+      ]
+    },
+    "reserve": {
+      "english": "Prospective reserve",
+      "variables": [
+        "V",
+        "future",
+        "K",
+        "h"
+      ],
+      "unit": "money",
+      "condition": "在保条件下未来损失可积",
+      "boundary": "准备金为条件均值，不能当作每条路径的未来损失",
+      "timeline": "本期缴费前，包含本期应缴保费",
+      "related": [
+        "policy",
+        "contvalue"
+      ]
+    },
+    "recursion": {
+      "english": "Reserve recursion",
+      "variables": [
+        "V",
+        "pi",
+        "i",
+        "q",
+        "b",
+        "p",
+        "next"
+      ],
+      "unit": "money",
+      "condition": "年初收保费，年末死亡给付或转入下一期准备金",
+      "boundary": "死亡和生存分支互斥，另有生存给付时须调整",
+      "timeline": "先收保费再计息，到年末分支",
+      "related": [
+        "inferq",
+        "thiele"
+      ]
+    },
+    "risk": {
+      "english": "Net amount at risk",
+      "variables": [
+        "R",
+        "b",
+        "next",
+        "lambda",
+        "I",
+        "q",
+        "v"
+      ],
+      "unit": "money",
+      "condition": "同一年末比较死亡与生存分支",
+      "boundary": "风险净额和年度损失均可为负且单位元；方差为非负的元²，计算方差时风险净额和折现因子都要平方",
+      "timeline": "风险净额在年末比较，年度损失折回年初",
+      "related": [
+        "inferq",
+        "thiele"
+      ]
+    },
+    "hatten": {
+      "english": "Hattendorff variance decomposition",
+      "variables": [
+        "W",
+        "R",
+        "q",
+        "p",
+        "next",
+        "v",
+        "b"
+      ],
+      "unit": "variance",
+      "condition": "给定年初在保，死亡分支给付确定",
+      "boundary": "风险净额为零仅消去组间项，生存分支可能仍有组内方差",
+      "timeline": "年末方差乘折现因子的平方回年初",
+      "related": [
+        "pooling"
+      ],
+      "calculator": {
+        "unit": "variance",
+        "places": 2
+      },
+      "terms": [
+        "Hattendorff",
+        "哈特多夫"
+      ]
+    },
+    "policy": {
+      "english": "Policy reserve",
+      "variables": [
+        "vk",
+        "B",
+        "premium",
+        "af",
+        "k"
+      ],
+      "unit": "money",
+      "condition": "按剩余给付和原合同保费估值",
+      "boundary": "原保费不随到达年龄重新定价，缴清后保费因子为零",
+      "timeline": "时刻k当期缴费前",
+      "related": [
+        "reserve",
+        "dueann"
+      ]
+    },
+    "limited": {
+      "english": "Limited payment insurance",
+      "variables": [
+        "vk",
+        "limit",
+        "k",
+        "n",
+        "rem"
+      ],
+      "unit": "count",
+      "condition": "期初限缴，时刻k仍在保且尚未收当期保费",
+      "boundary": "若k小于缴费年限则当期确定收取，之后各笔才需生存加权；停缴后剩余期数为零",
+      "timeline": "缴费从k到h−1，保障另算到n",
+      "related": [
+        "dueann",
+        "reserve"
+      ]
+    },
+    "endreserve": {
+      "english": "Premium difference reserve",
+      "variables": [
+        "vk",
+        "premium",
+        "af"
+      ],
+      "unit": "money",
+      "condition": "剩余给付及缴费方式一致，按同一基础重算",
+      "boundary": "无剩余缴费期时回到直接前瞻法",
+      "timeline": "在时刻k比较新旧每期保费",
+      "related": [
+        "endowment",
+        "annualpremium"
+      ]
+    },
+    "retrospective": {
+      "english": "Retrospective reserve",
+      "variables": [
+        "vk",
+        "l",
+        "k"
+      ],
+      "unit": "money",
+      "condition": "同一计价基础下累计过去保费和给付",
+      "boundary": "只除以仍生存人数且分母为正，不能除以起始人数",
+      "timeline": "积累到时刻k当期缴费前",
+      "related": [
+        "cohort",
+        "reserve"
+      ],
+      "terms": [
+        "后溯法"
+      ]
+    },
+    "wholereserve": {
+      "english": "Paid-up insurance",
+      "variables": [
+        "vk",
+        "annual",
+        "A"
+      ],
+      "unit": "money",
+      "condition": "单位保额、终身年缴净保费、同一精算基础",
+      "boundary": "到达年龄新保费为正，缴清保额另用准备金除以趸缴因子",
+      "timeline": "时刻k用到达年龄估值",
+      "related": [
+        "whole",
+        "annualpremium",
+        "single"
+      ]
+    },
+    "inferq": {
+      "english": "Implied mortality probability",
+      "variables": [
+        "vk",
+        "pk",
+        "i",
+        "nextk",
+        "b",
+        "q"
+      ],
+      "unit": "prob",
+      "condition": "年末仅有死亡给付或生存准备金",
+      "boundary": "两分支相等且等于计息后资金则任意概率均可，否则矛盾；分支不等时解必须在0至1之间",
+      "timeline": "年初缴费前准备金加保费后计息至年末",
+      "related": [
+        "recursion",
+        "risk"
+      ],
+      "calculator": {
+        "unit": "prob",
+        "places": 4,
+        "bounds": [
+          0,
+          1
+        ]
+      },
+      "terms": [
+        "反推死亡率"
+      ]
+    },
+    "fund": {
+      "english": "Portfolio cash flow",
+      "variables": [
+        "fund",
+        "nk",
+        "pk",
+        "dk",
+        "b",
+        "i"
+      ],
+      "unit": "money",
+      "condition": "期初收保费，年末赔付，无其他现金流",
+      "boundary": "实际死亡人数与期望死亡人数分开，群体总额与每单分开",
+      "timeline": "期初积累到期末再扣赔款",
+      "related": [
+        "cohort",
+        "recursion"
+      ]
+    },
+    "contloss": {
+      "english": "Continuous prospective loss",
+      "variables": [
+        "lt",
+        "bt",
+        "pit",
+        "delta",
+        "t",
+        "death"
+      ],
+      "unit": "money",
+      "condition": "终身死亡即付且连续缴费，T为从签单算的死亡时刻",
+      "boundary": "仅计估值后现金流，定期保障须截断并判断是否给付",
+      "timeline": "从t至死亡，折现长度为时间差",
+      "related": [
+        "future",
+        "instant"
+      ]
+    },
+    "contvalue": {
+      "english": "Continuous reserve",
+      "variables": [
+        "vt",
+        "bt",
+        "pit",
+        "mu",
+        "tp",
+        "delta"
+      ],
+      "unit": "money",
+      "condition": "有限期内死亡即付，连续缴费，无满期金",
+      "boundary": "有满期给付要另加生存现值项，生存条件从估值时刻开始",
+      "timeline": "从t积到期满n",
+      "related": [
+        "reserve",
+        "instant"
+      ]
+    },
+    "thiele": {
+      "english": "Thiele differential equation",
+      "variables": [
+        "vt",
+        "slope",
+        "delta",
+        "pit",
+        "mu",
+        "bt"
+      ],
+      "unit": "annual",
+      "condition": "连续缴费，死亡即付，在可微区间按净收支平衡",
+      "boundary": "保额小于准备金时风险净额为负；导数为零只表示该时刻水平，不代表整条路径恒定",
+      "timeline": "瞬时变化率按年计，解整条曲线另需边界",
+      "related": [
+        "risk",
+        "recursion",
+        "force",
+        "instant"
+      ],
+      "calculator": {
+        "unit": "annual",
+        "places": 2
+      },
+      "terms": [
+        "Thiele",
+        "蒂勒方程"
+      ]
+    },
+    "varyingflow": {
+      "english": "Time-varying benefit",
+      "variables": [
+        "bt",
+        "income",
+        "delta",
+        "n"
+      ],
+      "unit": "money",
+      "condition": "将剩余期限连续收入折至死亡时刻",
+      "boundary": "零利息力取极限为年收入率乘剩余年数，期满后无给付",
+      "timeline": "死亡时先定额，再折至估值时刻",
+      "related": [
+        "varying",
+        "continuous"
+      ]
+    },
+    "contwhole": {
+      "english": "Continuous whole life reserve",
+      "variables": [
+        "vt",
+        "barA",
+        "flow",
+        "abar"
+      ],
+      "unit": "money",
+      "condition": "单位保额，终身连续保费，现值有限",
+      "boundary": "沿用签单时保费率，不能套用有限期满零准备金条件",
+      "timeline": "在时刻t按到达年龄估值",
+      "related": [
+        "flowpremium",
+        "whole"
+      ],
+      "terms": [
+        "连续终身寿险准备金"
+      ]
+    },
+    "timing": {
+      "english": "Mortality path and boundary",
+      "variables": [
+        "mu",
+        "haz",
+        "tp",
+        "delta",
+        "bt"
+      ],
+      "unit": "prob",
+      "condition": "区间生存概率由累计死亡力决定",
+      "boundary": "固定保额、零利息力时同累计死亡力给出相同期望给付；有折现时仅凭终点生存概率不足",
+      "timeline": "先分段积分，区分终点生存和过程给付",
+      "related": [
+        "force",
+        "instant",
+        "cfm"
+      ],
+      "terms": [
+        "死亡力路径"
+      ]
+    }
+  }
+};
+
 const courses = [
   {
     "id": "life",

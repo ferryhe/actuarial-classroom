@@ -35,6 +35,18 @@ navigateTo('#courses');
 assert(element('main').innerHTML.includes('寿险精算'));
 const chapters=run('courses[0].chapters');
 assert.equal(new Set(run('CARDS.map(c=>c.id)')).size,65);
+assert.equal(run('Object.keys(ONTOLOGY.concepts).length'),65);
+for(const c of run('CARDS')){
+  const html=env.conceptDetails(c);
+  assert(html.includes('适用条件')&&!html.includes('katex-error')&&!html.includes('undefined'),c.id);
+  assert(html.includes('href="#study/'),c.id);
+}
+navigateTo('#study/uddclaim');
+assert(element('main').innerHTML.includes('href="#study/udd"'));
+navigateTo('#study/udd');
+assert.equal(run('chapter.number'),1);
+assert.equal(run('rank("Uniform distribution of deaths")[0].id'),'udd');
+assert(env.tutorLabel({review:'restricted'}).includes('未调用模型'));
 for(const ch of chapters.slice(1)){
   const ids=ch.cards.map(c=>c.id);
   navigateTo('#study/'+ids[0]);

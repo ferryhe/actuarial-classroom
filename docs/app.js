@@ -122,7 +122,7 @@ function rank(q){
  q=q.trim().replace(/\$/g,'');
  return topics.map(c=>{
   let best=0;
-  for(let k of [...c.aliases,c.title,c.id,...(more[c.id]||[])]){
+  for(let k of [...c.aliases,c.title,c.id,ONTOLOGY.concepts[c.id].english,...(ONTOLOGY.concepts[c.id].terms||[]),...(more[c.id]||[])]){
    let math=/[_(){}\\]/.test(k),a=math?q:q.toLowerCase(),b=math?k:k.toLowerCase();
    if(a===b)best=Math.max(best,80+b.length);
    else if(a.includes(b))best=Math.max(best,10+b.length+(math?3:0));
@@ -165,12 +165,29 @@ function render(to=tab,reset=true){
  if(reset)window.scrollTo(0,0);
  el('tabs').querySelector('.on')?.setAttribute('aria-current','page')
 }
+function conceptDetails(c){
+ const {concepts,variables,units}=ONTOLOGY;
+ const info=concepts[c.id],calc=info.calculator;
+ const links=info.related.map(id=>{
+  const other=CARDS.find(d=>d.id===id);
+  return '<a class="chip" href="#study/'+id+'">第 '+(other.chapter||1)+' 章 · '+esc(other.title)+'</a>';
+ });
+ return '<details class="panel" id="concept"><summary>符号、单位与适用条件</summary>'+
+  '<p class="sub">'+esc(info.english)+' · '+esc(units[info.unit])+'</p>'+
+  '<p><b>适用条件　</b>'+esc(info.condition)+'</p><p><b>时点　</b>'+esc(info.timeline)+'</p>'+
+  '<p><b>边界　</b>'+esc(info.boundary)+'</p>'+
+  (calc?'<p><b>程序核算　</b>结果以'+esc(units[calc.unit])+'表示'+(calc.years?'，支持 '+calc.years.join(' 至 ')+' 年期':'')+'。</p>':'')+
+  '<dl>'+info.variables.map(id=>{
+    const v=variables[id];
+    return '<dt>'+eq(v.symbol)+'　'+esc(v.name)+' · '+esc(units[v.unit])+'</dt><dd class="sub">'+esc(v.domain)+'</dd>';
+  }).join('')+'</dl><div class="actions"><b class="sub">跨章关联</b>'+links.join(' ')+'</div></details>';
+}
 function studyView(c){
  let lab=['udd','balducci','cfm'].includes(c.id);
  return '<div class="topline"><span class="over">知识点　'+String(all.indexOf(c.id)+1).padStart(2,'0')+' / '+all.length+'</span>'+btn('学习路线 →',"render('path')",'ref')+'</div><h1>'+c.title+'</h1><div class="stack"><p class="lead">'+fmt(c.idea)+'</p>'+
  '<div class="tools quick">'+btn('练一道题',go(c.id,'quiz'),'btn primary')+btn('看推导',"el('derivation').scrollIntoView({behavior:'smooth'})")+btn('互动导学',go(c.id,'chat'))+(localBook?sourceLink(c):'')+(lab?btn('从第一课开始',go('survival'),'ref'):'')+'</div>'+
  (lab?labView():c.id===all[0]&&course.id==='life'?chapterLab(chapter.number):'')+
- '<div class="panel" id="derivation"><h2>从定义到公式</h2><div class="formula">'+eq(c.formula,true)+'</div><p>'+fmt(c.proof)+'</p></div>'+
+ '<div class="panel" id="derivation"><h2>从定义到公式</h2><div class="formula">'+eq(c.formula,true)+'</div><p>'+fmt(c.proof)+'</p></div>'+conceptDetails(c)+
  '<div class="pair"><div class="panel"><h2>算一遍</h2>'+fmt(c.example)+'</div><div class="panel"><h2>容易混淆的地方</h2>'+fmt(c.pitfall)+'</div></div>'+
  '<div class="panel"><h2>换你来讲</h2>'+fmt(c.ask)+'<div class="actions">'+btn('我来回答','teachBack()','btn primary')+'</div><details style="margin-top:12px"><summary>核对思路</summary><p>'+fmt(c.answer)+'</p></details></div>'+
  '<div class="panel"><h2>概念关系</h2><div class="row"><b class="sub">先修</b>'+(jumps(c.needs)||'本章起点')+'</div><div class="actions"><b class="sub">后续</b>'+(jumps(c.next)||'已到这条学习路径的末端')+'</div></div>'+stepper(c)

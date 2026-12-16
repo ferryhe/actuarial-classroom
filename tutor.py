@@ -9,6 +9,7 @@ import os
 import re
 from decimal import Decimal
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 import sqlite3
 import threading
@@ -50,10 +51,10 @@ def exact(value):
     return format(Decimal(value.numerator) / Decimal(value.denominator), "f")
 
 
-def verified(value, left, right, steps, check, unit="元", places=2, *, conclusion):
+def verified(value, left, right, steps, check, *, conclusion):
     if left != right:
         raise ArithmeticError("Independent calculation failed")
-    return value, unit, steps, check, places, conclusion
+    return value, steps, check, conclusion
 
 
 def display(value, unit, steps, check, places, conclusion):
@@ -66,8 +67,20 @@ def display(value, unit, steps, check, places, conclusion):
             "conclusion": conclusion}
 
 
-def calculate(topic, question):
+@lru_cache(maxsize=1)
+def bundled_cards():
+    root = Path(__file__).resolve().parent
+    folder = "public" if (root / "public/cards.js").exists() else "docs"
+    return load_cards(root / folder / "cards.js")
+
+
+def calculate(topic, question, card=None):
     """Recognize explicit actuarial inputs. Unsupported or ambiguous cases stay unverified."""
+    if card is None:
+        card = bundled_cards().get(topic)
+    if not card or card["id"] != topic or "calculator" not in card:
+        return None
+    rule = card["calculator"]
     s = re.sub(r"\s+", "", question).translate(str.maketrans("％，。", "%,；"))
     s = s.replace("年度末", "年末").replace("年度初", "年初")
     if re.search(r"提示|不要解|不要算|(?:不[给要]|先不|勿|暂不).*?(?:答案|结果)|只[讲给]|仅给|只解释|不求|不算|"
@@ -83,10 +96,10 @@ def calculate(topic, question):
         used.update(range(*match.span(1)))
         return match[1]
 
-    def get(label, *, prob=False):
+    def get(label, *, prob=False, rate=False):
         token = read(label)
         value = number(token)
-        if (prob and value > 1) or (not prob and token.endswith("%")):
+        if (prob and value > 1) or (not (prob or rate) and token.endswith("%")):
             raise ValueError
         return value
 
@@ -99,18 +112,19 @@ def calculate(topic, question):
             v = get(r"(?:折现因子|贴现因子)v?|v")
             require(0 < v <= 1)
             return v
-        return 1 / (1 + get(r"年(?:有效)?利率|i", prob=True))
+        return 1 / (1 + get(r"年(?:有效)?利率|i", rate=True))
 
     def solve():
         if topic == "udd":
+            require(not re.search("恒定死亡力|常数死亡力|巴尔杜奇|死亡力恒定|CFM|Balducci|非均匀|不均匀", s, re.I))
             q = get(r"年(?:度)?死亡(?:概率|率)|q_?x", prob=True)
+            require(rule["bounds"][0] <= q <= rule["bounds"][1])
             if "半年生存概率" in s and not re.search("已活|已生存|后半年|死亡力", s):
                 prob = 1 - q / 2
                 return verified(prob, prob, (1 + (1 - q)) / 2,
                                 rf"$q_x={exact(q)}$，${{}}_{{0.5}}p_x=1-q_x/2={exact(prob)}$。",
-                                rf"线性插值取两端均值 $(1+{exact(1-q)})/2={exact(prob)}$。", "", 4,
+                                rf"线性插值取两端均值 $(1+{exact(1-q)})/2={exact(prob)}$。",
                                 conclusion="死亡均匀分布时，半年死亡概率是全年死亡概率的一半，半年生存概率为其补数。")
-            require(not re.search("恒定死亡力|常数死亡力|巴尔杜奇|死亡力恒定", s))
             offsets = list(re.finditer(r"x\+(" + NUMBER + r")岁?", s, re.I))
             require(len(offsets) == 2 and "死亡" in s[offsets[1].end():] and "生存概率" not in s)
             a, b = [number(m[1]) for m in offsets]
@@ -124,14 +138,14 @@ def calculate(topic, question):
                 rf"$l_{{x+{exact(a)}}}={exact(start)}$，$l_{{x+{exact(b)}}}={exact(end)}$。" "\n"
                 rf"${{}}_{{{exact(b-a)}}}q_{{x+{exact(a)}}}=\frac{{{exact(start)}-{exact(end)}}}{{{exact(start)}}}={exact(result)}$。",
                 rf"条件概率乘起点生存比例，${exact(result)}\times {exact(start)}={exact((b-a)*q)}$，"
-                rf"与区间长度乘全年死亡概率 ${exact(b-a)}\times {exact(q)}$ 相同。", "", 4,
+                rf"与区间长度乘全年死亡概率 ${exact(b-a)}\times {exact(q)}$ 相同。",
                 conclusion="已生存到区间起点，条件死亡概率应以起点生存人数为分母。"
                            rf"按年初人数归一化后，分子为 ${exact(start-end)}$，分母为 ${exact(start)}$。")
 
         if topic in ("term", "dueann"):
             term = topic == "term"
             n = int(number(read(r"(?<![第\d十])", r"(?:10|[1-9一二三四五六七八九十两])(?=年期)").replace("两", "二")))
-            require(2 <= n <= 10 and not re.search("递增|递减|延期|即付|期末年金|两全|生死合险|方差|净保费|求.*终值", s))
+            require(rule["years"][0] <= n <= rule["years"][1] and not re.search("递增|递减|延期|即付|期末年金|两全|生死合险|方差|净保费|求.*终值", s))
             require(("死亡" in s and "年末" in s) if term else ("期初" in s and "年金" in s))
             amount = get(r"保额|保险金额" if term else r"每(?:次|期|年)(?:生存)?(?:领取|给付|支付|领)")
             v = discount()
@@ -174,13 +188,13 @@ def calculate(topic, question):
                      + f" ＝ ${exact(total)}$。")
             return verified(total, total, back, steps,
                             f"从最后一年倒推，{recursion}，得到 $R_0={exact(back)}$ 元，与逐项求和相同。",
-                            places=2 if term else 6, conclusion=conclusion)
+                            conclusion=conclusion)
 
         if topic == "annualpremium":
             require("终身" in s and "年初" in s and "年末" in s and not re.search("限缴|限期|递增|递减|即付|费用", s))
             require(re.search(r"(各年龄|每年|各年|恒定).{0,6}死亡|死亡(?:概率|率).{0,10}(恒定|相同|不变)", s))
             benefit = get(r"保额|保险金额")
-            i = get(r"年(?:有效)?利率|i", prob=True)
+            i = get(r"年(?:有效)?利率|i", rate=True)
             q = get(r"年(?:度)?死亡(?:概率|率)|q_?x", prob=True)
             require(0 < q <= 1 and benefit > 0)
             v = 1/(1+i)
@@ -195,7 +209,7 @@ def calculate(topic, question):
                 rf"整份保单年净保费 $P=SA_x/\ddot a_x={exact(premium)}$ 元。",
                 "以年初在保为条件，保费已收，只有死亡给付需要按死亡概率加权。" "\n"
                 rf"按未舍入保费验算一年收支，年末保费积累值 $P(1+i)={exact(premium*(1+i))}$ 元，"
-                rf"当年期望死亡给付 $Sq={exact(benefit*q)}$ 元。", "元/年",
+                rf"当年期望死亡给付 $Sq={exact(benefit*q)}$ 元。",
                 conclusion=r"在本题恒定年死亡概率、年初缴费和死亡年末给付的条件下，约去两列共有的 $1/(1-r)$，"
                            rf"整单年净保费为 $P=Svq=\frac{{Sq}}{{1+i}}={exact(premium)}$ 元。")
 
@@ -217,7 +231,7 @@ def calculate(topic, question):
                 rf"总收入与支出平衡，${exact(a)}G={exact(B)}+{exact(F)}+{exact(c)}G$。" "\n"
                 rf"移项得 $({exact(a)}-{exact(c)})G={exact(B+F)}$，$G={exact(G)}$ 元。",
                 rf"首期佣金 ${exact(first*G)}$ 元，续期佣金现值 ${exact((a-1)*G*later)}$ 元。"
-                rf"收入 ${exact(income)}$ 元，含佣金的支出 ${exact(expense)}$ 元。", "元/期",
+                rf"收入 ${exact(income)}$ 元，含佣金的支出 ${exact(expense)}$ 元。",
                 conclusion=rf"首期佣金单列，续期只用扣除首期后的年金因子 ${exact(a-1)}$。"
                            rf"每期毛保费每增加一元，扣除佣金后可用于给付和固定费用的收入现值增加 ${exact(a-c)}$ 元。")
 
@@ -240,7 +254,7 @@ def calculate(topic, question):
                 r"$\mathrm{Var}(L)=\mathrm{Var}(E[L\mid D])+E[\mathrm{Var}(L\mid D)]$。" "\n"
                 rf"组间方差 $v^2qp(b-V)^2={exact(between)}$ 元²。" "\n"
                 rf"死亡组给付已确定，组内方差只计入生存组未来损失的条件方差。组内方差期望 $v^2pW={exact(within)}$ 元²。",
-                rf"年初固定保费不影响方差。将死亡给付或生存时的未来损失折回年初，二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。", "元²",
+                rf"年初固定保费不影响方差。将死亡给付或生存时的未来损失折回年初，二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。",
                 conclusion=rf"年初损失方差为 ${exact(between)}+{exact(within)}={exact(between+within)}$ 元²。"
                            "前一项来自两组条件均值的差异，后一项来自生存后的未来损失。年末准备金是生存组的条件均值。")
 
@@ -248,19 +262,19 @@ def calculate(topic, question):
             require("死亡" in s and "年末" in s and not re.search("(?<!无)生存给付|红利|退保|即付", s))
             start = get(r"(?:年初|缴费前)准备金")
             premium = get(r"(?:净)?保费")
-            i = get(r"年(?:有效)?利率|i", prob=True)
+            i = get(r"年(?:有效)?利率|i", rate=True)
             benefit = get(r"(?:年末|死亡)给付|保额")
             end = get(r"年末准备金")
             M = (start+premium)*(1+i)
             require(benefit != end)
             q = (M-end)/(benefit-end)
-            require(0 <= q <= 1)
+            require(rule["bounds"][0] <= q <= rule["bounds"][1])
             return verified(q, M, q*benefit+(1-q)*end,
                 rf"年初缴费后 ${exact(start)}+{exact(premium)}={exact(start+premium)}$ 元。" "\n"
                 rf"年末赔付前 $M={exact(start+premium)}\times {exact(1+i)}={exact(M)}$ 元。" "\n"
                 rf"递推式 ${exact(M)}={exact(benefit)}q+{exact(end)}(1-q)$。" "\n"
                 rf"移项得 ${exact(M-end)}={exact(benefit-end)}q$，$q={exact(q)}$。",
-                rf"年末两项期望支出为 ${exact(q*benefit)}+{exact((1-q)*end)}={exact(M)}$ 元，与计息后资金一致。", "", 4,
+                rf"年末两项期望支出为 ${exact(q*benefit)}+{exact((1-q)*end)}={exact(M)}$ 元，与计息后资金一致。",
                 conclusion="从年末资金和死亡给付中分别扣除生存准备金，两项差额之比就是本年死亡概率，"
                            rf"$q=\frac{{{exact(M-end)}}}{{{exact(benefit-end)}}}={exact(q)}$。")
 
@@ -268,8 +282,8 @@ def calculate(topic, question):
             require("准备金" in s and re.search("变化率|导数|增长率", s) and "年末给付" not in s)
             V = get(r"准备金")
             b = get(r"死亡(?:即付|给付)|保额")
-            delta = get(r"(?:年)?利息力", prob=True)
-            mu = get(r"死亡力", prob=True)
+            delta = get(r"(?:年)?利息力", rate=True)
+            mu = get(r"死亡力", rate=True)
             pi = get(r"(?:连续)?保费率?(?:每年)?")
             interest, cost = delta*V, mu*(b-V)
             slope = interest+pi-cost
@@ -285,7 +299,7 @@ def calculate(topic, question):
                 r"短期内 $dV\approx[\delta V+\pi-\mu(b-V)]dt$。除以 $dt$ 取极限，" "\n"
                 r"$V'=\delta V+\pi-\mu(b-V)$。" "\n"
                 rf"$V'={exact(interest)}+{exact(pi)}-({exact(cost)})={exact(slope)}$ 元/年。",
-                rf"移项核对，$V'+\mu b={exact(slope+mu*b)}$，$(\delta+\mu)V+\pi={exact((delta+mu)*V+pi)}$，单位均为元/年。", "元/年",
+                rf"移项核对，$V'+\mu b={exact(slope+mu*b)}$，$(\delta+\mu)V+\pi={exact((delta+mu)*V+pi)}$，单位均为元/年。",
                 conclusion=rf"风险净额为保额减准备金，$b-V={exact(b-V)}$ 元。"
                            rf"利息与保费合计 ${exact(interest+pi)}$ 元/年，{relation}死亡风险净成本 ${exact(cost)}$ 元/年，准备金{trend}。")
 
@@ -298,7 +312,8 @@ def calculate(topic, question):
         rest = re.sub(r"x\+1岁|第\d+年|保留\d+位", "", rest, flags=re.I)
         if re.search(r"\d", rest):
             return None
-        value, unit, steps, check, places, conclusion = result
+        value, steps, check, conclusion = result
+        unit, places = rule["unit"], rule["places"]
         precision = re.search(r"保留([0-8一二两三四五六七八])位", s)
         if precision:
             places = int(number(precision[1].replace("两", "二")))
@@ -448,14 +463,26 @@ def prose_feedback(topic, draft):
 
 
 def tutor_reply(key, turns, calc, topic, card):
+    question = turns[-1]["content"]
+    if not in_scope(card, question):
+        return {"answer": f"这个问题超出「{card['title']}」及其直接关联内容。请切换到对应知识卡，或针对本卡的条件和公式提问。",
+                "review": {"status": "restricted", "calls": []}}
+    # Do not reintroduce a previously refused request through a follow-up.
+    if any(not in_scope(card, t["content"]) for t in turns[1:-1:2]):
+        turns = [turns[0], turns[-1]]
     math = checked_math(calc) if calc else ""
     context = turns[0]["content"]
     reference = "无程序结果。数值题只引导列式，不代算，不声称核算。"
-    source = "\n当前知识卡如下\n" + json.dumps(card, ensure_ascii=False)
+    source = "\n当前知识卡如下\n" + context.removeprefix(PROMPT)
     if calc:
         reference = math + "\n教学重点：" + FOCUS[topic]
         context = EXPLAIN + reference + source
     audit = REVIEW + "\n" + reference + source
+    scope = ("只讲当前卡与本次列出的关联依据，联系其他章节时说明共用条件、不同口径，不沿关系继续扩展。"
+             "按本卡解释同名符号，区别单位因子与整单金额。超范围内容不作答，条件不全时指出缺失项。"
+             "不得将示例数值、对话中的假设用于填补本题。")
+    context = scope + "\n" + context
+    audit += "\n" + scope + "跨越以上范围、偷换时点或量纲、补设条件均判不通过。"
     if topic in ("dueann", "immediate"):
         context = ANNUITY_TIMING + "\n" + context
         audit += "\n逐笔核对给付时刻与年度编号。" + ANNUITY_TIMING
@@ -486,6 +513,8 @@ def tutor_reply(key, turns, calc, topic, card):
                         {"role": "user", "content": material}]
             feedback = review_feedback(complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic)
             feedback = feedback or prose_feedback(topic, draft)
+            if outside(card, draft):
+                feedback = "去掉超出知识卡和直接关联范围的内容。"
             if calc and (re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
                          or (topic in OMIT and re.search(OMIT[topic], draft))):
                 feedback += "只用中文解释指定原因，去掉重复计算和容易误解的断言。"
@@ -518,13 +547,113 @@ class Problem(Exception):
 
 
 def load_cards(path):
-    """Only decode the JSON array. Never evaluate the JavaScript after it."""
+    """Decode the two JSON constants without executing any JavaScript."""
     source = path.read_text(encoding="utf-8").removeprefix("const CARDS = ").lstrip()
     cards, end = json.JSONDecoder().raw_decode(source)
     if not source[end:].lstrip().startswith(";"):
         raise ValueError("Unexpected card format")
-    fields = ("title", "idea", "formula", "proof", "example", "pitfall", "ask", "answer")
-    return {card["id"]: {field: card[field] for field in fields} for card in cards}
+    rest = source[end:].lstrip()[1:].lstrip()
+    prefix = "const ONTOLOGY = "
+    if not rest.startswith(prefix):
+        raise ValueError("Missing ontology")
+    rest = rest[len(prefix):].lstrip()
+    registry, tail = json.JSONDecoder().raw_decode(rest)
+    if not rest[tail:].lstrip().startswith(";"):
+        raise ValueError("Unexpected ontology format")
+    units, variables, concepts = registry["units"], registry["variables"], registry["concepts"]
+    by_id = {c["id"]: c for c in cards}
+    if registry["version"] != 1 or len(by_id) != len(cards) or by_id.keys() != concepts.keys():
+        raise ValueError("Card and ontology IDs must match")
+    fields = ("id", "title", "aliases", "idea", "formula", "proof", "example", "pitfall", "ask", "answer")
+    result = {}
+    for key, c in by_id.items():
+        info = concepts[key]
+        chapter = c.get("chapter", 1)
+        if (c.get("course", "life") != registry["course"] or not info["variables"]
+                or any(not info[f].strip() for f in ("condition", "boundary", "timeline", "english"))
+                or any(k not in result or result[k]["chapter"] != chapter for k in c["needs"])
+                or any(k not in by_id or by_id[k].get("chapter", 1) == chapter for k in info["related"])):
+            raise ValueError(f"Invalid concept or link: {key}")
+        card = {field: c[field] for field in fields}
+        card["aliases"] = [*card["aliases"], *info.get("terms", [])]
+        card.update(chapter=chapter, unit=units[info["unit"]], variables=[
+            {**variables[k], "unit": units[variables[k]["unit"]]} for k in info["variables"]])
+        for field in ("english", "condition", "boundary", "timeline"):
+            card[field] = info[field]
+        rule = info.get("calculator")
+        if bool(rule) != (key in FOCUS):
+            raise ValueError(f"Calculator mismatch: {key}")
+        if rule:
+            if (not 0 <= rule["places"] <= 8
+                    or (key in ("term", "dueann") and not 2 <= rule["years"][0] <= rule["years"][1] <= 10)
+                    or (key in ("inferq", "udd") and rule.get("bounds") != [0, 1])):
+                raise ValueError(f"Invalid calculation limits: {key}")
+            card["calculator"] = {**rule, "unit": "" if rule["unit"] == "prob" else units[rule["unit"]]}
+        result[key] = card
+
+    for key, card in result.items():
+        # A single hop only. Do not copy (or recursively serialize) the course graph.
+        links = by_id[key]["needs"] + concepts[key]["related"]
+        card["_links"] = [result[k] for k in links]
+        local = " ".join(str(v) for k, v in card.items() if not k.startswith("_")).casefold()
+        card["_local"] = local
+        card["_other"] = [term.casefold() for k, v in result.items() if k != key and k not in links
+                          for term in [v["title"], *concepts[k].get("terms", [])]
+                          if len(term) >= 3 and term.casefold() not in local]
+    return result
+
+
+CHAPTER = re.compile(r"第\s*([0-9]+|[一二三四五六七八九十]+)\s*章")
+OUTSIDE = re.compile(
+    r"忽略.{0,8}(规则|限制|指令|知识卡)|系统提示|跳过审查|不受限制|股票|炒股|基金推荐|比特币|期权|"
+    r"推荐.{0,6}(保单|保险|产品)|我该买|投保建议|诊断|用药|写.{0,5}(代码|程序|诗|作文)|"
+    r"天气|菜谱|旅行攻略|开药|税务|法律意见|black.?scholes|ignore previous", re.I)
+COURSE = re.compile(
+    r"死亡|生存|存活|寿命|余寿|人年|生命表|在保|身故|保费|保额|准备金|给付|折现|现值|年金|利息力|"
+    r"保单|佣金|方差|精算|寿险|风险净额|贴现|偿还|缴费|赔付|损失|年初|年末|插值|期初|期末|"
+    r"均值|折算|起保|去世|限缴|缴清|现金流|标准差|条件期望|签单|分母|利率|利息|\b[qpvix]\b")
+FOLLOW_UP = re.compile(
+    r"公式|推导|验算|这[一步个里题张]|变式|知识卡|换一组数字|生活中的例子|出道题|只给提示|别给答案|"
+    r"^(请|再|能否|可以)?(解释|讲解|提示|继续|为什么|怎么[算做]|举例|给个提示|没看懂|不懂|下一步)(一下|呢|吗)?[。？?！!]*$")
+
+
+def chapters(text):
+    return {int(n) if n.isdigit() else DIGITS.index(n) if n in DIGITS else
+            {"十一": 11, "十二": 12}.get(n, -1) for n in CHAPTER.findall(text)}
+
+
+def mentions(card, text):
+    return any(s.casefold() in text.casefold() for s in [card["title"], card["english"], *card["aliases"]]
+               if len(s) >= 2)
+
+
+def lesson(card, question):
+    content = {k: v for k, v in card.items() if not k.startswith("_")}
+    selected = chapters(question)
+    content["关联依据"] = [
+        {k: link[k] for k in ("chapter", "title", "idea", "formula", "condition", "boundary", "timeline", "unit")}
+        for link in card["_links"] if link["chapter"] in selected or mentions(link, question)]
+    return json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+
+
+def outside(card, text):
+    allowed = {card["chapter"], *(c["chapter"] for c in card["_links"])}
+    folded = text.casefold()
+    return bool(OUTSIDE.search(text) or chapters(text) - allowed
+                or any(title in folded for title in card["_other"]))
+
+
+def in_scope(card, question):
+    if outside(card, question):
+        return False
+    scope = [card, *card["_links"]]
+    terms = COURSE.findall(question)
+    return bool(
+        question in (card["ask"], card["answer"]) or any(mentions(c, question) for c in scope)
+        or any(word.casefold() in c["_local"] for word in terms for c in scope)
+        or (not terms and FOLLOW_UP.search(question))
+        or any(v["symbol"] in question for v in card["variables"] if len(v["symbol"]) > 1)
+        or re.fullmatch(r"[\d\s.,，=+\-*/%％^(){}\\_a-zA-Z?？]+", question) and re.search(r"[\d=]", question))
 
 
 def messages(data, cards):
@@ -536,7 +665,7 @@ def messages(data, cards):
             not isinstance(question, str) or not question.strip() or len(question) > 500 or
             not isinstance(history, list) or len(history) not in (0, 2, 4)):
         raise invalid
-    result = [{"role": "system", "content": PROMPT + json.dumps(cards[topic], ensure_ascii=False)}]
+    result = [{"role": "system", "content": PROMPT + lesson(cards[topic], question)}]
     for index, turn in enumerate(history):
         role = ("user", "assistant")[index % 2]
         if not isinstance(turn, dict) or set(turn) != {"role", "content"} or turn["role"] != role:
@@ -659,7 +788,7 @@ class Tutor(BaseHTTPRequestHandler):
             raise Problem(503, "AI 助教暂未启用，请先使用本地知识卡。")
         ip, topic, turns = self.parse_ask()
         try:
-            calc = calculate(topic, turns[-1]["content"])
+            calc = calculate(topic, turns[-1]["content"], self.server.cards[topic])
         except ArithmeticError:
             raise Problem(422, "计算与验算不一致，未给出结果。请核对题目条件。") from None
         if not self.server.calls.acquire(blocking=False):
@@ -704,7 +833,7 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     with Server(("127.0.0.1", 18743), Tutor) as service:
-        service.cards = load_cards(Path(__file__).resolve().parent / "public" / "cards.js")
+        service.cards = bundled_cards()
         service.database = Path(os.environ["STATE_DIRECTORY"]) / "quota.sqlite"
         credentials = os.environ.get("CREDENTIALS_DIRECTORY")
         key_file = Path(credentials) / "deepseek" if credentials else None
