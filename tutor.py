@@ -151,8 +151,9 @@ def calculate(topic, question):
                 formula = rf"$B\sum_{{k=0}}^{{{n-1}}}v^{{k+1}}{{}}_kp_x q_{{x+k}}$"
                 recursion = r"$R_n=0$，$R_k=v[Bq_{x+k}+p_{x+k}R_{k+1}]$"
                 times = f"第 1 至 {n} 年末"
-                conclusion = (f"这 {n} 年的死亡给付按各自的年末折现。每年的权重是生存到该年初的概率"
-                              "乘以该年条件死亡概率，满期生存不给付。")
+                conclusion = (rf"签单时已在保，首年死亡给付的概率就是 $q_x={exact(probs[0])}$。"
+                              "从第二年起，先计入生存至该年初的概率，再乘该年条件死亡概率。"
+                              "各笔给付按死亡年度末折现，满期生存不给付。")
             else:
                 terms.append(amount)
                 for k, p in enumerate(probs, 1):
@@ -285,7 +286,8 @@ def calculate(topic, question):
                 r"$V'=\delta V+\pi-\mu(b-V)$。" "\n"
                 rf"$V'={exact(interest)}+{exact(pi)}-({exact(cost)})={exact(slope)}$ 元/年。",
                 rf"移项核对，$V'+\mu b={exact(slope+mu*b)}$，$(\delta+\mu)V+\pi={exact((delta+mu)*V+pi)}$，单位均为元/年。", "元/年",
-                conclusion=rf"利息与保费合计 ${exact(interest+pi)}$ 元/年，{relation}死亡风险净成本 ${exact(cost)}$ 元/年，准备金{trend}。")
+                conclusion=rf"风险净额为保额减准备金，$b-V={exact(b-V)}$ 元。"
+                           rf"利息与保费合计 ${exact(interest+pi)}$ 元/年，{relation}死亡风险净成本 ${exact(cost)}$ 元/年，准备金{trend}。")
 
     try:
         result = solve()
@@ -315,7 +317,7 @@ EXPLAIN = """你是寿险精算助教。程序已生成计算、验算和精算�
 
 FOCUS = {
     "udd": "解释生存人数如何按时间线性插值，区间死亡人数为何等于两端生存人数之差。",
-    "term": "只解释为何先按生存到该年初的概率加权，再按该年条件死亡概率加权。",
+    "term": "仅解释给付日距签单日越远就需要多折现相应年数的原因。首年年初已在保，各年概率由程序说明，不再讨论。",
     "dueann": "解释年初给付的时点和逐年条件生存概率为何要连乘。",
     "annualpremium": "仅解释相邻年度的给付和缴费为什么都多乘同一个生存概率和折现因子。不讨论保费如何求、约分或年度收支。",
     "initial": "解释首期佣金单独计算、续期按固定比例计提的原因。只解释佣金现值因子，不推断佣金率走势。",
@@ -327,7 +329,7 @@ FOCUS = {
 # Exclude known misleading claims from generated prose. Keep the calculated facts above.
 OMIT = {
     "udd": r"死亡(?:人数|数|比例|在一年内按人数)?(?:随时间|逐渐|线性|逐年)*(?:减少|下降|递减)",
-    "term": r"逐年后移",
+    "term": r"逐年后移|(?:第一年|首年|第一个保单年度)[^，。]{0,22}(?:活过|生存至|活到|生存到)(?:这一年|当年末|年末|首年末|第一年末)",
     "annualpremium": (r"等额死亡率|贴现后的死亡与生存比例|与死亡给付相等|(?:两者|二者|保费积累值)(?:都|均|也)?按死亡概率加权"
                       r"|取决于|相除|约去|抵消|比值求|保费(?:便|就)?(?:等于|为)"),
     "initial": r"佣金(?:比例|率)随.{0,12}(?:增加|提高|上升|下降|递减)",

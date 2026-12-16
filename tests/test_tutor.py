@@ -115,6 +115,7 @@ class TutorTests(unittest.TestCase):
         self.assertEqual(user["content"], q["question"])
         self.assertEqual(response["calculation"], {"result": "257.45", "unit": "元", "explained": True})
         self.assertIn("给付时点折现", response["answer"])
+        self.assertIn("首年死亡给付的概率就是 $q_x=0.1$", response["answer"])
         self.assertIn("程序验算", response["answer"])
         self.assertNotIn("252.70", response["answer"])
 
@@ -143,6 +144,8 @@ class TutorTests(unittest.TestCase):
         for topic, wrong, valid in (
             ("udd", "死亡在一年内按人数线性减少。", "区间死亡人数等于两端生存人数之差。"),
             ("term", "倒推法把未来给付价值逐年后移。", "从满期折回签单时点。"),
+            ("term", "第一年能获给付的前提是先活过这一年，所以要先乘生存概率，再乘这一年的死亡概率。",
+             "第二年给付需先生存至第二年年初。"),
             ("annualpremium", "等额死亡率使公比相同。保费积累与死亡给付相等。", "应比较期望死亡给付。"),
             ("annualpremium", "因此比较的是两者按死亡概率加权的期望值。", "两项期望现值共用同一个公比。"),
             ("initial", "佣金比例随缴费期数增加。", "首期佣金单独计算。"),
