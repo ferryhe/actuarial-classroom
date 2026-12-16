@@ -165,6 +165,57 @@ class TutorTests(unittest.TestCase):
                 self.assertEqual(reply["review"]["status"], "corrected")
                 self.assertEqual(reply["answer"].split("**DeepSeek 讲解**")[-1].strip(), valid)
 
+    def test_relation_checks_override_a_pass_and_recheck_the_revision(self):
+        for topic, wrong, right in (("pure", "1", "0,1"), ("risk", "parameters", "indicator"),
+                                    ("timing", "+1", "-1")):
+            def verdict(claim):
+                return json.dumps(dict(passed=True, feedback="", claim=claim))
+
+            with self.subTest(topic=topic):
+                self.http.request.reset_mock()
+                self.response.read.side_effect = list(map(upstream, [
+                    "错误的附加断言", verdict(wrong), "更正后的讲解", verdict(right)]))
+                status, data = self.call(dict(QUESTION, topic=topic, question="说明公式适用条件"))
+                self.assertEqual(status, 200)
+                self.assertEqual(data["review"]["status"], "corrected")
+                self.assertEqual(data["answer"], "更正后的讲解")
+                calls = [json.loads(c.args[2])["messages"] for c in self.http.request.call_args_list]
+                self.assertIn(tutor.RELATIONS[topic][2], calls[2][-1]["content"])
+                self.assertIn("逐行检查", calls[1][0]["content"])
+                self.assertEqual(calls[1][0], calls[3][0])
+                self.assertNotIn("错误的附加断言", str(calls[3]))
+                self.assertEqual(tutor.review_feedback(verdict(None), topic), "")
+                with self.assertRaises(ValueError):
+                    tutor.review_feedback(PASS, topic)
+
+    def test_unreported_contradictions_and_valid_scope(self):
+        for topic, wrong, valid in (
+            ("timing", "被积函数化为生存概率的导数，故可积分。", "死亡密度等于生存函数的导数的负值。"),
+            ("timing", "死亡密度 $f(t)=S'(t)$。", "死亡密度 $f(t)=-S'(t)$。"),
+            ("pure", "这是均值平方。仅当 $p=1$ 时二者相等。", "若 p>0，二阶矩与均值平方仅当 p=1 时相等。"),
+            ("risk", "计算年度损失或方差只需风险净额、死亡率与折现率，不需年初缴费额。",
+             "计算年度损失的方差只需风险净额、死亡率与折现率。"),
+        ):
+            with self.subTest(topic=topic):
+                self.assertTrue(tutor.prose_feedback(topic, wrong))
+                self.assertFalse(tutor.prose_feedback(topic, valid))
+                self.assertFalse(tutor.prose_feedback(topic, f"“{wrong}”是错的。"))
+                verdict = '{"passed":true,"feedback":"","claim":null}'
+                self.response.read.side_effect = list(map(upstream, [wrong, verdict] * 2))
+                _, reply = self.call(dict(QUESTION, topic=topic))
+                self.assertEqual(reply["review"]["status"], "fallback")
+                self.assertNotIn(wrong, reply["answer"])
+
+    def test_thiele_excess_is_not_a_claim_about_the_trend(self):
+        q = dict(QUESTION, topic="thiele", question=(
+            "准备金300元，死亡即付1200元，利息力0.04，死亡力0.02，连续保费率每年8元，求变化率"))
+        valid = "额外筹集的是保额超出准备金的部分。死亡力决定准备金因死亡风险而减少的速度。"
+        self.response.read.side_effect = list(map(upstream, ["所以准备金此时下降。", PASS, valid, PASS]))
+        _, reply = self.call(q)
+        self.assertEqual(reply["review"]["status"], "corrected")
+        self.assertIn(valid, reply["answer"])
+        self.assertNotIn("下降", reply["answer"])
+
     def test_program_conclusion_survives_bad_explanation(self):
         q = dict(QUESTION, topic="annualpremium", question=(
             "终身保额1000元，年初缴费，死亡年末付，年利率5%，各年死亡率3%"))
