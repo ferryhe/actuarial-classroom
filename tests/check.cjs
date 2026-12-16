@@ -211,6 +211,10 @@ async function testTutor(){
   await ask('计算题');
   assert(html().includes('程序已核算 · DeepSeek 讲解'));
   assert(html().includes('精算结论（程序生成）') && html().includes('按时间插值。'));
+  assert(fixture.tutorLabel({calculation:{explained:true},review:'passed'}).includes('已审查'));
+  assert(fixture.tutorLabel({calculation:{explained:true},review:'corrected'}).includes('已修正并复审'));
+  assert.equal(fixture.tutorLabel({calculation:{explained:false},review:'fallback'}),'程序已核算 · 课程讲解');
+  assert(!fixture.tutorLabel({review:'fallback'}).includes('已核算'));
   assert(!html().includes('katex-error'));
   fixture.fetch=async()=>({ok:false,status:422,json:async()=>({})});
   await ask('请验算');

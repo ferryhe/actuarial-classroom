@@ -80,6 +80,11 @@ function tutorAnswer(s){
       math.replace(/([$\s=+({,-]|\{\})_(\d+\.\d+)(?=\s*[pq]_)/g,'$1_{$2}')));
   }catch{return esc(s).replace(/\n/g,'<br>')}
 }
+function tutorLabel(m){
+  if(m.review==='fallback')return m.calculation?'程序已核算 · 课程讲解':'讲解未通过审查或暂不可用 · 请对照知识卡';
+  const source=m.calculation?(m.calculation.explained?'程序已核算 · DeepSeek 讲解':'程序已核算 · 暂无讲解'):'DeepSeek · 未经程序核算';
+  return source+(m.review==='corrected'?' · 已修正并复审':m.review==='passed'?' · 已审查':'');
+}
 function tutorView(c){
   const q=tutorRequest?.question;
   const prompts=chatLog.length?['这一步为什么成立？','换一组数字试试','给我一道变式题']:
@@ -87,13 +92,13 @@ function tutorView(c){
   const entries=chatLog.map(m=>m.role==='user'?
     '<div class="bubble user">'+esc(m.text)+'</div>':
     '<div class="bubble"><strong class="tutor-label">'+
-    (m.calculation?(m.calculation.explained?'程序已核算 · DeepSeek 讲解':'程序已核算 · 暂无讲解'):'DeepSeek · 未经程序核算')+
+    tutorLabel(m)+
     '</strong>'+tutorAnswer(m.text)+
     '<div class="evidence">对照知识卡　'+evidence(c)+'</div></div>').join('');
   const intro='<div class="bubble"><strong class="tutor-label">本节提问</strong>'+
     fmt(c.ask)+'<p class="sub">可以先说说你的思路，也可以请助教换个例子。</p></div>';
   const busy=tutorRequest?'<div role="status" class="sub">'+
-    (q?'正在生成回答…':'正在检查助教服务…')+'</div>':'';
+    (q?'正在生成并独立审查讲解，必要时会修正一次…':'正在检查助教服务…')+'</div>':'';
   const error=tutorNotice?'<div role="alert" class="note">'+esc(tutorNotice)+'　'+
     btn('回到本地导学',"switchMode('tutor')",'ref')+'</div>':'';
   const controls=tutorRequest?btn('取消等待','cancelTutor()','btn'):
@@ -103,7 +108,7 @@ function tutorView(c){
     (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
     '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
     prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
-  return '<p class="sub tutor-info" id="tutorInfo">写明条件和数值。支持的题型由程序计算、验算并给出精算结论，DeepSeek 解释原理。请核对识别出的参数。发送后，DeepSeek 会收到问题、最近两轮对话和相关知识卡或计算过程与结论。请勿填写个人信息。</p>'+
+  return '<p class="sub tutor-info" id="tutorInfo">写明条件和数值。支持的题型由程序计算、验算并给出精算结论。DeepSeek 分别生成和审查讲解，会收到问题、最近两轮对话、知识卡及适用的计算过程与结论。请核对参数，勿填写个人信息。</p>'+
     '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
     (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
 }
@@ -129,7 +134,7 @@ async function requestTutor(question=''){
   if(question&&(!tutorReady||question.length>500))return;
   const req={controller:new AbortController(),question};
   tutorRequest=req;tutorNotice='';
-  const timer=setTimeout(()=>req.controller.abort(),question?35000:6000);
+  const timer=setTimeout(()=>req.controller.abort(),question?100000:6000);
   const options={signal:req.controller.signal,credentials:'omit',mode:'same-origin',referrerPolicy:'same-origin',redirect:'error',cache:'no-store'};
   if(question){
     const history=chatLog.slice(-4).map(({role,text})=>({
@@ -154,7 +159,7 @@ async function requestTutor(question=''){
       if(!tutorReady)tutorNotice='AI 助教尚未开放，仍可查阅知识卡和练习。';
     }else{
       if(typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>6000)throw new Error();
-      chatLog.push({role:'user',text:question},{role:'assistant',text:data.answer,calculation:data.calculation});
+      chatLog.push({role:'user',text:question},{role:'assistant',text:data.answer,calculation:data.calculation,review:data.review?.status});
       chatLog=chatLog.slice(-24);
     }
   }catch{

@@ -19,6 +19,16 @@ CARDS = tutor.load_cards(ROOT / "docs" / "cards.js")
 QUESTION = {"topic": "udd", "question": "半年生存概率怎么计算？", "history": []}
 CLIENT = "192.0.2.91"
 FAKE_KEY = "test-credential-for-mocks"
+PASS = '{"passed":true,"feedback":""}'
+FAIL = '{"passed":false,"feedback":"首年已在保，不应要求先活过首年。"}'
+
+
+def upstream(text, finish="stop"):
+    return json.dumps({
+        "choices": [{"finish_reason": finish, "message": {"content": text, "reasoning_content": "internal"}}],
+        "usage": {"prompt_tokens": 100, "prompt_cache_hit_tokens": 32, "prompt_cache_miss_tokens": 68,
+                  "completion_tokens": 50, "completion_tokens_details": {"reasoning_tokens": 30}}
+    }).encode()
 
 
 class TutorTests(unittest.TestCase):
@@ -33,9 +43,7 @@ class TutorTests(unittest.TestCase):
         self.http = self.transport.return_value
         self.response = self.http.getresponse.return_value
         self.response.status = 200
-        self.response.read.return_value = json.dumps({
-            "choices": [{"message": {"content": "看 $q_x$。", "reasoning_content": "internal"}}]
-        }).encode()
+        self.response.read.side_effect = [upstream("看 $q_x$。"), upstream(PASS)] * 5
 
     def call(self, data=QUESTION, path="/api/classroom/ask", method="POST", **headers):
         raw = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
@@ -68,8 +76,8 @@ class TutorTests(unittest.TestCase):
                 self.http.request.reset_mock()
                 question = "请从定义推导并验算。"
                 self.assertEqual(self.call(dict(QUESTION, topic=topic, question=question))[0], 200)
-                self.http.request.assert_called_once()
-                system, user = json.loads(self.http.request.call_args.args[2])["messages"]
+                self.assertEqual(self.http.request.call_count, 2)
+                system, user = json.loads(self.http.request.call_args_list[0].args[2])["messages"]
                 instructions, raw_card = system["content"].rsplit("当前知识卡如下\n", 1)
                 self.assertIn("逐行核对", instructions)
                 self.assertIn("代回原式", instructions)
@@ -103,13 +111,14 @@ class TutorTests(unittest.TestCase):
     def test_program_owns_math_and_model_only_explains(self):
         q = dict(QUESTION, topic="term", question=(
             "两年期定期死亡险，保额1000元，死亡年末付，v=0.95，死亡概率分别为0.10和0.20。求现值。"))
-        self.response.read.return_value = json.dumps({"choices": [{"message": {
-            "content": "每年的死亡给付要按各自的给付时点折现。错误验算 $252.70=257.45$。"
-        }}]}).encode()
+        self.response.read.side_effect = list(map(upstream, [
+            "每年的死亡给付要按各自的给付时点折现。错误验算 $252.70=257.45$。", PASS,
+            "每年的死亡给付要按各自的给付时点折现。", PASS]))
         status, response = self.call(q)
         self.assertEqual(status, 200)
-        self.http.request.assert_called_once()
-        system, user = json.loads(self.http.request.call_args.args[2])["messages"]
+        self.assertEqual(self.http.request.call_count, 4)
+        self.assertEqual(response["review"]["status"], "corrected")
+        system, user = json.loads(self.http.request.call_args_list[0].args[2])["messages"]
         self.assertIn("只负责解释", system["content"])
         self.assertIn("257.45", system["content"])
         self.assertEqual(user["content"], q["question"])
@@ -122,13 +131,12 @@ class TutorTests(unittest.TestCase):
     def test_hatten_distinguishes_death_from_payment(self):
         q = dict(QUESTION, topic="hatten", question=(
             "折现因子0.95，死亡概率0.2，死亡年末给付1000元，年末准备金200元，条件方差2500元²"))
-        self.response.read.return_value = json.dumps({"choices": [{"message": {
-            "content": "由于死亡发生在年末，两部分都要折现。组内方差来自生存时年末准备金本身的波动。"
-                       "死亡给付在年末支付，生存组仍有未来风险。"
-        }}]}).encode()
+        self.response.read.side_effect = list(map(upstream, [
+            "由于死亡发生在年末，两部分都要折现。组内方差来自生存时年末准备金本身的波动。", PASS,
+            "死亡给付在年末支付，生存组仍有未来风险。", PASS]))
         status, response = self.call(q)
         self.assertEqual(status, 200)
-        system = json.loads(self.http.request.call_args.args[2])["messages"][0]["content"]
+        system = json.loads(self.http.request.call_args_list[0].args[2])["messages"][0]["content"]
         self.assertIn("区分年内死亡和年末给付", system)
         self.assertIn("年末准备金是确定的均值", system)
         self.assertEqual(response["calculation"]["result"], "94221.00")
@@ -151,9 +159,10 @@ class TutorTests(unittest.TestCase):
             ("initial", "佣金比例随缴费期数增加。", "首期佣金单独计算。"),
             ("thiele", "死亡风险项带来的减少超过了利息和保费带来的增加。", "死亡时释放已有准备金。"),
         ):
-            with self.subTest(topic=topic), patch.object(tutor, "complete", return_value=wrong + valid):
+            with self.subTest(topic=topic), patch.object(tutor, "complete", side_effect=[wrong + valid, PASS, valid, PASS]):
                 calc = dict(result="1", unit="元", steps="推导", check="核对", conclusion="程序给出的结论")
-                reply = tutor.checked_reply(FAKE_KEY, [], calc, topic)
+                reply = tutor.tutor_reply(FAKE_KEY, tutor.messages(QUESTION, CARDS), calc, topic, CARDS[topic])
+                self.assertEqual(reply["review"]["status"], "corrected")
                 self.assertEqual(reply["answer"].split("**DeepSeek 讲解**")[-1].strip(), valid)
 
     def test_program_conclusion_survives_bad_explanation(self):
@@ -162,7 +171,8 @@ class TutorTests(unittest.TestCase):
         bad = "给付现值与年金现值相除，保费便只取决于给付额和年金的比值。"
         good = "延后一年须多生存一年，并多折现一年。"
         for text in (good + bad, bad + "**精算结论（程序生成）** 错误总结。"):
-            with self.subTest(text=text), patch.object(tutor, "complete", return_value=text) as model:
+            fixed = good if good in text else text
+            with self.subTest(text=text), patch.object(tutor, "complete", side_effect=[text, PASS, fixed, PASS]) as model:
                 status, data = self.call(q)
                 self.assertEqual(status, 200)
                 answer = data["answer"]
@@ -172,9 +182,64 @@ class TutorTests(unittest.TestCase):
                 self.assertNotIn("错误总结", answer)
                 self.assertEqual(data["calculation"]["explained"], good in text)
                 self.assertEqual(good in answer, good in text)
-                checked = answer.split("**DeepSeek 讲解**")[0].strip()
-                self.assertIn(checked, model.call_args.args[1][0]["content"])
+                checked = answer.split("**DeepSeek 讲解**")[0].split("**课程讲解**")[0].strip()
+                self.assertIn(checked, model.call_args_list[0].args[1][0]["content"])
                 self.assertIn(r"P=Svq=\frac{Sq}{1+i}=\frac{200}{7}", checked.split(title)[1])
+
+    def test_independent_review_rejects_paraphrase_and_rechecks_without_previous_verdict(self):
+        q = dict(QUESTION, topic="term", question=(
+            "两年期定期死亡险，保额1000元，死亡年末付，v=0.95，死亡概率分别为0.10和0.20。求现值。"))
+        bad = "只有被保险人平安度过首个保单年度，才有资格获得该年度的身故赔款。"
+        good = "签单时已经在保，首年内身故可在该年末获得给付。"
+        self.response.read.side_effect = list(map(upstream, [bad, FAIL, good, PASS]))
+        status, data = self.call(q)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["review"]["status"], "corrected")
+        calls = data["review"]["calls"]
+        self.assertEqual([c["stage"] for c in calls], ["draft", "review", "rewrite", "recheck"])
+        self.assertEqual(sum(c["completion_tokens"] for c in calls), 200)
+        self.assertEqual(sum(c["reasoning_tokens"] for c in calls), 120)
+        self.assertTrue(all(c["prompt_cache_hit_tokens"] + c["prompt_cache_miss_tokens"] == c["prompt_tokens"] for c in calls))
+        bodies = [json.loads(c.args[2]) for c in self.http.request.call_args_list]
+        for i, body in enumerate(bodies):
+            self.assertEqual(body["thinking"], {"type": "enabled"})
+            self.assertEqual(body["reasoning_effort"], "high")
+            self.assertIn(CARDS["term"]["idea"], body["messages"][0]["content"])
+            if i % 2:
+                self.assertEqual(body["response_format"], {"type": "json_object"})
+                self.assertEqual(len(body["messages"]), 2)
+                self.assertEqual(json.loads(body["messages"][1]["content"])["candidate"], bad if i == 1 else good)
+        self.assertIn("不应要求", bodies[2]["messages"][-1]["content"])
+        self.assertNotIn("不应要求", str(bodies[3]))
+        self.assertIn(good, data["answer"])
+        self.assertNotIn(bad, str(data))
+        self.assertNotIn("internal", str(data) + str(bodies))
+
+    def test_no_unapproved_drafts_on_failures(self):
+        q = dict(QUESTION, question="年度死亡概率36%，半年生存概率是多少？")
+        draft = "被退回的草稿。"
+        for responses in ([upstream(draft), upstream(FAIL)] * 2,
+                          [upstream(draft), upstream('{"passed":"true","feedback":""}')],
+                          [upstream(draft), upstream('{"passed":true,"feedback":"有错"}')],
+                          [upstream(draft), upstream(PASS, "length")],
+                          [upstream(draft), upstream(" ")], [upstream(draft), TimeoutError()]):
+            with self.subTest(count=len(responses)):
+                self.response.read.side_effect = responses
+                with patch.object(tutor, "PER_MINUTE", 10):
+                    status, data = self.call(q)
+                self.assertEqual(status, 200)
+                self.assertEqual(data["review"]["status"], "fallback")
+                self.assertEqual(len(data["review"]["calls"]), len(responses))
+                self.assertNotIn(draft, str(data))
+                self.assertIn("课程讲解", data["answer"])
+                self.assertIn("0.8200", data["answer"])
+                self.assertFalse(data["calculation"]["explained"])
+
+    def test_deadline_stops_new_calls(self):
+        with patch.object(tutor.time, "monotonic", return_value=88):
+            with self.assertRaises(TimeoutError):
+                tutor.complete(FAKE_KEY, [], "review", [], 85)
+        self.transport.assert_not_called()
 
     def test_failed_check_never_calls_model(self):
         with patch.object(tutor, "calculate", side_effect=ArithmeticError):
@@ -199,14 +264,16 @@ class TutorTests(unittest.TestCase):
 
     def test_approved_context_and_response_only(self):
         history = [{"role": "user", "content": "解释一下"}, {"role": "assistant", "content": "a" * 1500}]
-        self.assertEqual(self.call({**QUESTION, "history": history}), (200, {"answer": "看 $q_x$。"}))
-        self.transport.assert_called_once_with("api.deepseek.com", timeout=25)
-        method, route, raw, headers = self.http.request.call_args.args
+        status, data = self.call({**QUESTION, "history": history})
+        self.assertEqual((status, data["answer"], data["review"]["status"]), (200, "看 $q_x$。", "passed"))
+        self.assertEqual(self.transport.call_count, 2)
+        self.transport.assert_called_with("api.deepseek.com", timeout=35)
+        method, route, raw, headers = self.http.request.call_args_list[0].args
         self.assertEqual((method, route), ("POST", "/chat/completions"))
         self.assertEqual(headers["Authorization"], "Bearer " + FAKE_KEY)
         body = json.loads(raw)
         self.assertEqual(body["model"], "deepseek-flash")
-        self.assertEqual(body["max_tokens"], 700)
+        self.assertEqual(body["max_tokens"], 4096)
         self.assertFalse(body["stream"])
         self.assertEqual([turn["role"] for turn in body["messages"]], ["system", "user", "assistant", "user"])
         self.assertEqual(len(body["messages"][2]["content"]), 1000)
@@ -236,11 +303,11 @@ class TutorTests(unittest.TestCase):
             self.assertEqual(self.call()[0], 503)
         self.transport.assert_not_called()
         self.response.status = 302
-        self.assertEqual(self.call()[0], 502)
+        self.assertEqual(self.call()[1]["review"]["status"], "fallback")
         self.response.read.assert_not_called()
         self.response.status = 200
         self.response.read.side_effect = TimeoutError(FAKE_KEY)
-        self.assertEqual(self.call()[0], 502)
+        self.assertEqual(self.call()[1]["review"]["status"], "fallback")
         self.assertEqual(self.transport.call_count, 2)
 
     def test_minute_limit_then_midnight(self):
@@ -254,7 +321,7 @@ class TutorTests(unittest.TestCase):
             self.assertEqual(self.call()[0], 429)
             clock.return_value += 1  # midnight in China
             self.assertEqual(self.call()[0], 200)
-        self.assertEqual(self.transport.call_count, 3)
+        self.assertEqual(self.transport.call_count, 6)
 
     def test_concurrent_global_quota(self):
         def attempt(index):
