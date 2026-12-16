@@ -75,9 +75,15 @@ function tutorAnswer(s){
   try{
     const text=s.replace(/\\\[([\s\S]+?)\\\]/g,(_,m)=>'$$'+m+'$$')
                 .replace(/\\\((.+?)\\\)/g,(_,m)=>'$'+m+'$');
-    // Group unbraced decimal durations before p_x and q_x in formulas only.
-    return fmt(text.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g,math=>
-      math.replace(/([$\s=+({,-]|\{\})_(\d+\.\d+)(?=\s*[pq]_)/g,'$1_{$2}')));
+    const html=fmt(text.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g,math=>{
+      // KaTeX treats doubled command prefixes as line breaks. Preserve real rows.
+      if(!/\\begin\s*\{|\\(?:aligned|matrix|cases)\b/.test(math)){
+        math=math.replace(/(?<!\\)\\\\(?=(?:ddot|dot|beta|alpha|delta|mu|sigma|frac|dfrac|sqrt|sum|int|bar|overline|mathrm|operatorname|text)(?![A-Za-z]))/g,'\\');
+      }
+      return math.replace(/([$\s=+({,-]|\{\})_(\d+\.\d+)(?=\s*[pq]_)/g,'$1_{$2}');
+    }));
+    return html.includes('class="katex-error"')?
+      '<p class="sub" role="status">部分公式未能排版，请核对标出的公式原文。</p>'+html:html;
   }catch{return esc(s).replace(/\n/g,'<br>')}
 }
 function tutorLabel(m){

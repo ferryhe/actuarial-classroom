@@ -178,6 +178,14 @@ async function testTutor(){
   assert.equal(fixture.tutorAnswer('\\[{}_0.25p_x=0.91\\]'),fixture.fmt('$${}_{0.25}p_x=0.91$$'));
   const unchanged='_0.5 q_x $a_0.5 q_x+{}_{0.25}p_x+{}_0.5 z_x$';
   assert.equal(fixture.tutorAnswer(unchanged),fixture.fmt(unchanged));
+  const doubled='期初用 $\\\\ddot a$，费用 $\\\\beta Ga$，另有 \\[\\\\beta_0 G\\]';
+  const normalized='期初用 $\\ddot a$，费用 $\\beta Ga$，另有 $$\\beta_0 G$$';
+  assert.equal(fixture.tutorAnswer(doubled),fixture.fmt(normalized));
+  assert(fixture.tutorAnswer(doubled).includes('β'));
+  assert(!fixture.tutorAnswer(doubled).includes('mspace newline'));
+  const rows='正文 \\\\beta，$$\\begin{aligned}x&=1\\\\beta&=2\\end{aligned}$$';
+  assert.equal(fixture.tutorAnswer(rows),fixture.fmt(rows));
+  assert(fixture.tutorAnswer('$\\notAFormula{$').includes('部分公式未能排版'));
   fixture.submitQuestion('local draft');
   assert.equal(calls.length,0);
   await fixture.switchMode('deepseek');

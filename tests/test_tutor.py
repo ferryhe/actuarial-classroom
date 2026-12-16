@@ -227,6 +227,25 @@ class TutorTests(unittest.TestCase):
                          "时点 10 对应第 11 个保单年度初。", "“第 0 年初”是错误叫法。"):
                 self.assertFalse(tutor.prose_feedback(topic, text), text)
 
+    def test_survival_benefit_terminology_even_when_review_passes(self):
+        self.assertFalse(tutor.prose_feedback("pure", "求期望现值时，折现只乘一次；求方差时要平方。"))
+        for topic, wrong, valid in (
+            ("pure", "方差单位为元平方。这里生存概率与折现各计入一次。",
+             "现值期望中生存概率与折现各计入一次，方差中折现因子要平方。"),
+            ("immediate", "若生存至时刻 8，则删去原期末的末笔给付，其现值为 $350v^8p$。",
+             "若生存至时刻 8，末笔现值为 $350v^8$，从签单时看期望现值为 $350v^8p$。"),
+            ("dueann", "若活到第三年末，其现值为 $Bv^3{}_3p_x$。",
+             "若活到第三年末，其现值为 $Bv^3$。末笔期望现值为 $Bv^3{}_3p_x$。"),
+        ):
+            with self.subTest(topic=topic):
+                self.assertTrue(tutor.prose_feedback(topic, wrong))
+                self.assertFalse(tutor.prose_feedback(topic, valid))
+                verdict = '{"passed":true,"feedback":"","claim":null}' if topic == "pure" else PASS
+                self.response.read.side_effect = list(map(upstream, [wrong, verdict, valid, verdict]))
+                _, data = self.call(dict(QUESTION, topic=topic, question="请解释生存给付的期望现值。"))
+                self.assertEqual(data["review"]["status"], "corrected")
+                self.assertEqual(data["answer"], valid)
+
     def test_thiele_excess_is_not_a_claim_about_the_trend(self):
         q = dict(QUESTION, topic="thiele", question=(
             "准备金300元，死亡即付1200元，利息力0.04，死亡力0.02，连续保费率每年8元，求变化率"))

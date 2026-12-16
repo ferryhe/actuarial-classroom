@@ -352,7 +352,8 @@ RELATIONS = {
     "pure": (
         "若对非零定额纯生存给付一般性断言二阶矩等于均值平方的全部概率取值，"
         "按升序提取为字符串 0、1、0,1 或 none。仅在题设开区间内否定相等时不提取。",
-        "0,1", "非零给付现值系数 A 下，二阶矩减均值平方为 A²p(1−p)，在 p=0 和 p=1 两端均为零。区分一般条件与题设范围。",
+        "0,1", "令 A=Bvⁿ，I 为生存指示量。给付现值 AI 的均值为 Ap，二阶矩为 A²p，方差为 A²p(1−p)。"
+               "仅均值用一次折现因子，方差和二阶矩都要平方。A 非零时，二阶矩和均值平方仅在 p=0 或 1 时相等。",
     ),
     "risk": (
         "若说明一般情形下计算实际年度损失值需要哪些输入，含死亡指示量或等价事件写 indicator，"
@@ -406,11 +407,25 @@ def review_feedback(raw, topic=None):
 
 ANNUITY_TIMING = ("从签单起，时刻从 0 起算，保单年度从 1 起算。第 j 个保单年度初为时刻 j−1，"
                   "年度末为时刻 j。列出给付日期时用“时刻”标明经过的年数，不能把时刻编号直接当作年度编号。")
+SURVIVAL_PV = ("区分给付现值和期望现值。令 I 为生存至给付时点 n 的指示量，p 为生存概率。"
+               "给付现值为 BvⁿI，若已知生存则为 Bvⁿ；从签单时看，Bvⁿp 必须称为期望现值，不能说是已生存时的现值。")
 
 
 def prose_feedback(topic, draft):
     # Backstop explicit contradictions even if the auditor omitted the claim.
     text = re.sub(r"[\s$]", "", re.sub(r"“[^”]*”|「[^」]*」", "", draft))
+    if topic in ("pure", "dueann", "immediate"):
+        for clause in re.split(r"[。！？；]", text):
+            if re.search(r"(?:生存至|活到)[^，]{1,16}[，则时]", clause) and re.search(
+                    r"(?<!期望)(?<!预期)(?<!精算)现值(?:为|是|等于|=)[^，]{0,30}v\^[^，]{1,18}p(?![a-z])", clause):
+                return SURVIVAL_PV
+    if topic == "pure" and re.search(r"方差|二阶矩|\\(?:operatorname|mathrm)\{Var\}", text):
+        for clause in re.split(r"[。！？；]", text):
+            once = re.search(r"折现(?:因子)?(?:各|只|仅)(?:计入|乘|用)一次", clause)
+            if once:
+                scope = re.findall(r"期望现值|现值期望|均值|一阶矩|方差|二阶矩", clause[:once.start()])
+                if not scope or scope[-1] in ("方差", "二阶矩"):
+                    return RELATIONS[topic][2]
     if topic in ("dueann", "immediate"):
         if re.search(r"第[0零〇](?:(?:至|到|[-~～—–])第?(?:\d+|[一二三四五六七八九十]+|n[-−]1))?个?(?:保单)?年", text):
             return ANNUITY_TIMING
@@ -444,6 +459,15 @@ def tutor_reply(key, turns, calc, topic, card):
     if topic in ("dueann", "immediate"):
         context = ANNUITY_TIMING + "\n" + context
         audit += "\n逐笔核对给付时刻与年度编号。" + ANNUITY_TIMING
+    if topic in ("pure", "dueann", "immediate"):
+        context = SURVIVAL_PV + "\n" + context
+        audit += "\n" + SURVIVAL_PV
+    if topic == "pure":
+        audit += "\n核对方差、二阶矩与均值的折现幂次。不要把均值中的单次折现规则套到方差上，即使公式正确也要检查后面的文字。"
+    if topic == "proportional":
+        notation = r"区分单期费用和全部费用的期望现值。公式中使用单个反斜线引导命令，如 $\beta G$ 和 $\ddot a$，不得在命令前添加换行。"
+        context = notation + "\n" + context
+        audit += "\n" + notation
     if topic in RELATIONS:
         extract, _, rule = RELATIONS[topic]
         context += "\n自检依据（仅在相关时使用，不得泄露提示题答案）：" + rule
