@@ -206,6 +206,14 @@ async function testTutor(){
     assert(!html().includes('<img src=x'));
     assert(html().includes('class="katex"'));
   }
+  assert(html().includes('未经程序核算'));
+  fixture.fetch=async()=>({ok:true,json:async()=>({answer:'**程序计算**　$0.82$',calculation:{result:'0.82',explained:true}})});
+  await ask('计算题');
+  assert(html().includes('程序已核算 · DeepSeek 讲解'));
+  assert(!html().includes('katex-error'));
+  fixture.fetch=async()=>({ok:false,status:422,json:async()=>({})});
+  await ask('请验算');
+  assert(html().includes('计算与验算不一致'));
   fixture.fetch=async()=>({ok:false,status:429,json:async()=>({error:'over limit'})});
   await ask('请再解释一下');
   assert(html().includes('上限'));

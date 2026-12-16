@@ -7,6 +7,7 @@
 !/tests/check.cjs
 !/tutor.py
 !/tests/test_tutor.py
+!/tests/test_calculator.py
 !/docs/
 !/docs/index.html
 !/docs/icon.svg

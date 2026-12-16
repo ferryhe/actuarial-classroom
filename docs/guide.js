@@ -86,7 +86,9 @@ function tutorView(c){
     ['用生活中的例子解释','一步步推导这个公式','出道题，先别给答案'];
   const entries=chatLog.map(m=>m.role==='user'?
     '<div class="bubble user">'+esc(m.text)+'</div>':
-    '<div class="bubble"><strong class="tutor-label">DeepSeek</strong>'+tutorAnswer(m.text)+
+    '<div class="bubble"><strong class="tutor-label">'+
+    (m.calculation?(m.calculation.explained?'程序已核算 · DeepSeek 讲解':'程序已核算 · 暂无讲解'):'DeepSeek · 未经程序核算')+
+    '</strong>'+tutorAnswer(m.text)+
     '<div class="evidence">对照知识卡　'+evidence(c)+'</div></div>').join('');
   const intro='<div class="bubble"><strong class="tutor-label">本节提问</strong>'+
     fmt(c.ask)+'<p class="sub">可以先说说你的思路，也可以请助教换个例子。</p></div>';
@@ -101,7 +103,7 @@ function tutorView(c){
     (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
     '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
     prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
-  return '<p class="sub tutor-info" id="tutorInfo">点击发送后，DeepSeek 会收到本次问题、当前公开知识卡和最近两轮 AI 对话。请勿填写个人信息。AI 回答可能有误，请对照知识卡核实。</p>'+
+  return '<p class="sub tutor-info" id="tutorInfo">写明条件和数值，支持的题型会由程序计算并验算。请核对识别出的参数。发送后，DeepSeek 会收到问题、最近两轮对话和相关知识卡或计算过程。请勿填写个人信息。</p>'+
     '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
     (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
 }
@@ -144,14 +146,15 @@ async function requestTutor(question=''){
     if(tutorRequest!==req)return;
     if(!response.ok){
       if(response.status===429)tutorNotice='本次提问已达使用上限，请稍后再试。';
-      else if(response.status===400||response.status===422)tutorNotice='请缩短问题或换种说法后重试。';
+      else if(response.status===422)tutorNotice='计算与验算不一致，未给出结果。请核对题目条件。';
+      else if(response.status===400)tutorNotice='请缩短问题或换种说法后重试。';
       else throw new Error();
     }else if(!question){
       tutorReady=data.enabled===true;
       if(!tutorReady)tutorNotice='AI 助教尚未开放，仍可查阅知识卡和练习。';
     }else{
       if(typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>6000)throw new Error();
-      chatLog.push({role:'user',text:question},{role:'assistant',text:data.answer});
+      chatLog.push({role:'user',text:question},{role:'assistant',text:data.answer,calculation:data.calculation});
       chatLog=chatLog.slice(-24);
     }
   }catch{

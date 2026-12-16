@@ -99,6 +99,43 @@ class TutorTests(unittest.TestCase):
         self.assertEqual(self.call()[0], 503)
         self.transport.assert_not_called()
 
+    def test_program_owns_math_and_model_only_explains(self):
+        q = dict(QUESTION, topic="term", question=(
+            "两年期定期死亡险，保额1000元，死亡年末付，v=0.95，死亡概率分别为0.10和0.20。求现值。"))
+        self.response.read.return_value = json.dumps({"choices": [{"message": {
+            "content": "每年的死亡给付要按各自的给付时点折现。错误验算 $252.70=257.45$。"
+        }}]}).encode()
+        status, response = self.call(q)
+        self.assertEqual(status, 200)
+        self.http.request.assert_called_once()
+        system, user = json.loads(self.http.request.call_args.args[2])["messages"]
+        self.assertIn("只负责解释", system["content"])
+        self.assertIn("257.45", system["content"])
+        self.assertEqual(user["content"], q["question"])
+        self.assertEqual(response["calculation"], {"result": "257.45", "unit": "元", "explained": True})
+        self.assertIn("给付时点折现", response["answer"])
+        self.assertIn("程序验算", response["answer"])
+        self.assertNotIn("252.70", response["answer"])
+
+    def test_failed_check_never_calls_model(self):
+        with patch.object(tutor, "calculate", side_effect=ArithmeticError):
+            self.assertEqual(self.call()[0], 422)
+        self.transport.assert_not_called()
+        self.assertFalse(self.server.database.exists())
+
+    def test_model_outage_keeps_verified_result_without_claiming_explanation(self):
+        self.response.status = 503
+        status, data = self.call(dict(QUESTION, question="年度死亡概率36%，半年生存概率是多少？"))
+        self.assertEqual(status, 200)
+        self.assertEqual(data["calculation"], {"result": "0.8200", "unit": "", "explained": False})
+        self.assertIn("程序验算", data["answer"])
+        self.assertNotIn("DeepSeek 讲解", data["answer"])
+
+    def test_no_verified_label_on_hints_or_incomplete_inputs(self):
+        for q in ("年度死亡概率36%，半年生存概率是多少？只给提示", "年死亡概率多少？"):
+            self.assertNotIn("calculation", self.call(dict(QUESTION, question=q))[1])
+        self.assertNotIn("只负责解释", json.loads(self.http.request.call_args.args[2])["messages"][0]["content"])
+
     def test_approved_context_and_response_only(self):
         history = [{"role": "user", "content": "解释一下"}, {"role": "assistant", "content": "a" * 1500}]
         self.assertEqual(self.call({**QUESTION, "history": history}), (200, {"answer": "看 $q_x$。"}))
