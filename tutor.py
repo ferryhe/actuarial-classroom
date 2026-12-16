@@ -244,6 +244,13 @@ def calculate(topic, question, card=None):
             W = get(r"(?:条件)?方差")
             p = 1-q
             between, within = v*v*q*p*(b-V)**2, v*v*p*W
+            scaling = "组间项按两组条件均值之差的平方计算，组内项按各组内部离差的平方计算，二者折现都要乘折现因子的平方。"
+            if not within and between:
+                scaling += "本题组内贡献为零，全部方差来自两组条件均值的差异。"
+            elif within and not between:
+                scaling += "本题组间贡献为零，全部方差来自生存组内部的波动。"
+            elif not within and not between:
+                scaling += "本题两项贡献均为零。"
             mean = v*(q*b+p*V)
             second = v*v*(q*b*b+p*(W+V*V))
             return verified(between+within, between+within, second-mean*mean,
@@ -256,7 +263,7 @@ def calculate(topic, question, card=None):
                 rf"死亡组给付已确定，组内方差只计入生存组未来损失的条件方差。组内方差期望 $v^2pW={exact(within)}$ 元²。",
                 rf"年初固定保费不影响方差。将死亡给付或生存时的未来损失折回年初，二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。",
                 conclusion=rf"年初损失方差为 ${exact(between)}+{exact(within)}={exact(between+within)}$ 元²。"
-                           "前一项来自两组条件均值的差异，后一项来自生存后的未来损失。年末准备金是生存组的条件均值。")
+                           + scaling + "年末准备金是生存组的条件均值。")
 
         if topic == "inferq":
             require("死亡" in s and "年末" in s and not re.search("(?<!无)生存给付|红利|退保|即付", s))
@@ -381,6 +388,8 @@ REVIEW = """你是独立的寿险精算审校教师。只审查候选讲解。�
 独立从定义推到题目所求，再逐行检查每个等号、移项、导数符号、积分上下限、折现时点和单位。把文字转回公式核对，结论正确也不能放过中间错误。对“仅当、只需、一定”等断言检查反例和零值、端点，区分题设与一般情形。检查随机变量的实现值、均值和方差各需哪些条件。
 区分首年与后续年度、死亡与给付时点、条件概率与联合概率、已收保费与期望给付、准备金与随机损失、年金现值因子与实际次数。拒绝错误前提、多余假设和误导性省略。
 有程序结果时，学生已看到完整计算与结论，只审查补充讲解是否正确、有帮助且符合教学重点，无需重复推导。若程序与题意冲突，判不通过。无程序结果时检查是否遵守提示、推导和不代算要求。拒绝泄露提示题答案或提供个人建议。
+审查学生最终看到的整体内容。原题数值、程序计算、课程推导和补充解释分开核对。补充解释不必重复已展示内容，不要为换措辞或增加题外情形驳回。
+若驳回，指出具体错误原句和与题设或给定依据矛盾之处；只建议最小修正，保留正确部分。审查改稿也须独立核对整篇。
 只输出 JSON。通过时输出 {"passed":true,"feedback":""}。否则输出 {"passed":false,"feedback":"指出错误短语和具体改法"}，反馈限两百字。"""
 
 FALLBACK = {
@@ -526,6 +535,17 @@ def rule_feedback(card, question, draft):
                 unit = "无量纲"
             if actual.replace("元平方", "元²") != unit:
                 return f"核对量纲，{name}按{unit}计。区分金额、每期金额、变化率和方差。"
+    if card["id"] in ("limited", "policy", "reserve") and re.search(
+            r"(?:B(?:_\{?[^，。]{1,12}\}?)?(?:是|表示|为)|准备金等于)(?:在[^，。]{0,12})?"
+            r"(?:未来|剩余)给付(?:在时刻[^，。期望]{1,10})?的?现值(?!期望)", text):
+        return "前瞻准备金取在保条件下的期望。给付项必须称为剩余给付的条件期望现值。"
+    if card["id"] == "pooling":
+        for clause in re.split("[。；]", text):
+            if ("同分布" in clause and re.search(r"(?:故|因此|即可|推出|所以|就).{0,80}(?:协方差|Cov|相关系数)", clause)
+                    and not re.search("不能|不可|由相关|根据相关|已知相关|题给|题设|两两不相关|独立", clause)):
+                return "同分布只保证边际分布相同，不能推出两两相关系数。写出不同保单的相关条件，区分对角项和非对角项。"
+    if card["id"] == "initial" and re.search(r"年金(?:现值)?因子(?:就是|表示|是|为)后续各期保费折现", text):
+        return "年金因子是单位保费流按在保条件加权的期望现值，不等于实际保费现值总额。"
     if card["id"] == "proportional" and re.search(
             r"以上均为每期毛保费|必须(?:按|为|是)?期初缴费|若.{0,6}另有所指.{0,8}不能直接判断", text):
         return card["boundary"] + "只有 G 表示每期毛保费，不能混称所有量。"
@@ -537,6 +557,50 @@ def rule_feedback(card, question, draft):
     if re.search("不代算|不要代入数字|不代入数值", question) and re.search(r"\d+(?:\\cdot|×|\*)[A-Za-z]+=\d+", text):
         return "学生要求不代算，仅说明系数为零、右侧为正等条件及其含义。"
     return ""
+
+
+def fixed_reasoning(card, question):
+    """Derive only what the stated inputs determine. Keep these facts out of rewrites."""
+    if HINT.search(question):
+        return ""
+    topic = card["id"]
+    text = re.sub(r"\s+", "", question).replace("％", "%")
+    if topic == "pooling" and "相关系数" in text and "平均" in text and "方差" in text:
+        return (r"设 $N\ge2$ 张保单的损失方差均为 $\sigma^2>0$，不同保单的两两相关系数均为 $\rho$。"
+                r"只有在 $i\ne j$ 时用 $\mathrm{Cov}(L_i,L_j)=\rho\sigma^2$，这取决于相关系数，不能仅从同分布推出。"
+                "\n" r"总损失方差包含 $N$ 个对角项和 $N(N-1)$ 个有序非对角项。除以 $N^2$ 得"
+                r" $\mathrm{Var}(\bar L)=\sigma^2[1+(N-1)\rho]/N$。")
+    if (topic == "risk" and "风险净额" in text and "年末" in text
+            and not re.search("另有|生存给付|退保|红利|即付", text)):
+        benefits = re.findall(r"(?:身故|死亡)(?:时在|在)?年末给付(" + NUMBER + r")元", text)
+        reserves = re.findall(r"生存者年末准备金(?:为)?(" + NUMBER + r")元", text)
+        if len(benefits) == len(reserves) == 1 and "%" not in benefits[0] + reserves[0]:
+            b, reserve = number(benefits[0]), number(reserves[0])
+            sign = "小于" if b < reserve else "大于" if b > reserve else "等于"
+            result = "为负" if b < reserve else "为正" if b > reserve else "为零"
+            return (f"本题年末死亡给付{sign}生存准备金，故年末风险净额 $R=b-V_{{h+1}}$ {result}，单位元。"
+                    "\n" r"年度随机损失 $\Lambda_h=vR(I-q)$ 的方差为 $v^2R^2q(1-q)$，单位元²。"
+                    "因风险净额被平方且死亡概率在零与一之间，方差总是非负的。")
+    if topic != "timing" or not all(re.search(pattern, text) for pattern in
+            ("(?:两|2)年定期", "死亡力分年恒定", "(?:身故|死亡)即付固定保额")):
+        return ""
+    rates = re.findall(r"利息力(?:为)?(" + NUMBER + r"|零)(?=[，,。；;])", text)
+    paths = re.findall(r"([甲乙])先(" + NUMBER + r")后(" + NUMBER + r")(?=[，,。；;])", text)
+    if len(rates) != 1 or len(paths) != 2 or {x[0] for x in paths} != {"甲", "乙"} or "另有" in text:
+        return ""
+    segments = {label: (number(x), number(y)) for label, x, y in paths}
+    a, b = segments["甲"], segments["乙"]
+    if sum(a) != sum(b):
+        return ""
+    same = r"两年的累计死亡力相等，由 $S(t)=\exp(-\int_0^t\mu_{x+s}\,ds)$ 得两组满期生存概率相等。"
+    if not number(rates[0]):
+        return same + r"利息力为零，固定保额 $B$ 的给付期望现值均为 $B[1-S(2)]$，与死亡先后无关。"
+    if a == b:
+        return same + "两段死亡力分别相同，给付期望现值也相同。"
+    early, late = ("甲", "乙") if a[0] > b[0] else ("乙", "甲")
+    return (same + f"在 $0<t<2$ 内，{early}组累计死亡力严格高于{late}组，故{early}组生存概率更低。"
+            "\n" r"对单位身故即付，分部积分得 $1-e^{-2\delta}S(2)-\delta\int_0^2e^{-\delta t}S(t)\,dt$。"
+            f"利息力为正，{early}组给付更早，给付期望现值严格大于{late}组。")
 
 
 def course_steps(card, question):
@@ -623,9 +687,17 @@ def tutor_reply(key, turns, calc, topic, card):
         context = notation + "\n" + context
         audit += "\n" + notation
     steps = "" if calc else course_steps(card, question)
+    facts = "" if calc else fixed_reasoning(card, question)
+    if facts:
+        steps = (steps + "\n\n" if steps else "") + "**题设推导（程序生成）**\n" + facts
+    if calc and topic == "hatten":
+        focus = ("请解释两个不同来源的离差为何都要平方折现。若只有组间项非零，"
+                     "须说明两组条件均值之差如何缩放；若只有组内项非零，说明生存组内部的波动。")
+        context += "\n" + focus
+        audit += "\n" + focus
     if steps:
         reference_note = ("下列课程推导会先展示给学生。请针对题中条件解释结论，不重复整段推导。"
-                          "审查补充讲解时将这些步骤视为学生已知，不能因未复述而驳回。\n" + steps)
+                          "判断题要明确判断原说法，使用题设具体条件。不能因补充讲解未复述推导而驳回。\n" + steps)
         context += "\n" + reference_note
         audit += "\n" + reference_note
     if not calc and re.search("不代算|不要代入数字|不代入数值", question):
@@ -646,6 +718,14 @@ def tutor_reply(key, turns, calc, topic, card):
         context += "\n自检依据（仅在相关时使用，不得泄露提示题答案）：" + rule
         audit += ("\n本卡无论通过与否，JSON 必须额外包含 claim 字段，取字符串或 null。只按候选实际说法提取，"
                   "不要替它纠正。未作相应断言或仅引用学生错误时填 null。" + extract)
+    if topic == "initial":
+        context = "续期年金因子以每期一单位保费为基准，按在保条件加权，不等于实际保费现值合计。\n" + context
+    if topic == "limited":
+        wording = "准备金中的给付项是给定当前在保的剩余给付期望现值，不可简写成随机的给付现值。"
+        context += "\n" + wording
+        audit += "\n" + wording
+    if calc or steps:
+        audit += "\n核对候选讲解与上文已展示内容的一致性，勿要求重复程序结果，勿替学生改变问题。"
     writer = [{"role": "system", "content": context}, *turns[1:]]
     calls = []
     deadline = time.monotonic() + 85
@@ -654,22 +734,45 @@ def tutor_reply(key, turns, calc, topic, card):
         for attempt in range(2):
             draft = complete(key, writer, "rewrite" if attempt else "draft", calls, deadline)
             # Fresh context on each review, without earlier verdicts or private reasoning.
-            material = json.dumps({"dialogue": turns[1:], "candidate": draft}, ensure_ascii=False)
+            material = json.dumps({"dialogue": turns[1:], "already_shown": bool(math or steps),
+                                   "candidate": draft}, ensure_ascii=False)
             reviewer = [{"role": "system", "content": audit},
                         {"role": "user", "content": material}]
             feedback = review_feedback(complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic)
-            feedback = feedback or prose_feedback(topic, draft) or rule_feedback(card, question, draft)
+            guard = prose_feedback(topic, draft) or rule_feedback(card, question, draft)
+            if topic == "timing" and facts:
+                for high, low in (("甲", "乙"), ("乙", "甲")):
+                    if (f"严格大于{low}组" in facts
+                            and re.search(rf"{low}组?(?:的)?(?:给付)?(?:期望现值|现值期望)(?:更大|更高|大于{high})", draft)):
+                        guard = "给付现值的排序与程序推导相反。核对累计死亡力、给付早晚和折现方向。"
+            if topic == "risk" and facts:
+                sign = re.search("风险净额(?:必定|一定|应|将)?为([正负零])", draft)
+                if sign and "为" + sign[1] + "，单位元" not in facts:
+                    guard = "风险净额符号与题给两项年末金额不符，按死亡给付减年末生存准备金判断。"
+            if calc and topic == "hatten" and "全部方差来自两组" in math and re.search(
+                    "组内偏差|相对其组均值|相对组均值", draft) and not re.search("组间|两组|组均值之差", draft):
+                guard = "本题组内项为零，必须解释两组条件均值之差也乘折现因子，故组间方差乘其平方。"
             if outside(card, draft, question):
-                feedback = "去掉超出知识卡和直接关联范围的内容。"
+                guard = "去掉超出知识卡和直接关联范围的内容。"
             if calc and (re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
                          or (topic in OMIT and re.search(OMIT[topic], draft))):
-                feedback += "只用中文解释指定原因，去掉重复计算和容易误解的断言。"
+                guard += "只用中文解释指定原因，去掉重复计算和容易误解的断言。"
+            # A complaint about omitted material may concern the immutable program
+            # section. Ask a fresh reviewer to check the original before replacing it.
+            if (not attempt and not guard and (calc or steps)
+                    and re.search(r"未(?:给出|说明|回答|列出|展示|提供)|缺少|遗漏|没有(?:给|列|说明|回答)|需要?补充|建议补充|仅说明", feedback)):
+                confirmation = [{"role": "system", "content": audit + "\n独立核对原稿。already_shown 已经展示，"
+                                 "尤其要核对候选本身的断言是否错误。无需补写已展示的计算或推导。"}, reviewer[1]]
+                if review_feedback(complete(key, confirmation, "confirm", calls, deadline), topic):
+                    break  # Two negative verdicts: retain verified course material only.
+                feedback = ""
+            feedback = guard or feedback
             if not feedback:
                 status = "corrected" if attempt else "passed"
                 break
             if not attempt:
                 writer = [*writer, {"role": "assistant", "content": draft},
-                          {"role": "user", "content": "按审校意见重写，只给学生完整修正版。\n" + feedback}]
+                          {"role": "user", "content": "保留正确推导和原有条件，只修正已指出的问题。不可引入新假设或改变题意，只给学生完整修正版。\n" + feedback}]
     except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError):
         pass  # Never publish a draft without a valid positive verdict.
 
@@ -877,7 +980,7 @@ def reserve(path, key, ip, now):
 def complete(key, turns, stage, calls, deadline):
     params = {"model": "deepseek-flash", "thinking": {"type": "enabled"}, "reasoning_effort": "high",
               "messages": turns, "max_tokens": 4096, "stream": False}
-    if stage in ("review", "recheck"):
+    if stage in ("review", "confirm", "recheck"):
         params["response_format"] = {"type": "json_object"}
     body = json.dumps(params, ensure_ascii=False).encode()
     start = time.monotonic()

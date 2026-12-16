@@ -60,6 +60,61 @@ class TutorTests(unittest.TestCase):
         self.assertNotIn(FAKE_KEY.encode(), content)
         return int(head.split()[1]), json.loads(content)
 
+    def test_recheck_original_when_complaint_requests_already_shown_result(self):
+        q = dict(QUESTION, topic="hatten", question="v=0.8，死亡概率25%，年末给付800，年末准备金500，条件方差0")
+        original = "两组均值之差折现后按相同比例缩小，求方差时该比例需要平方。"
+        complaint = '{"passed":false,"feedback":"未回答数值和组间、组内贡献。"}'
+        for verdict, status in [(PASS, "passed"), (complaint, "fallback")]:
+            self.http.request.reset_mock()
+            self.response.read.side_effect = [upstream(original), upstream(complaint), upstream(verdict)]
+            _, result = self.call(q)
+            self.assertEqual([c["stage"] for c in result["review"]["calls"]], ["draft", "review", "confirm"])
+            self.assertEqual(result["review"]["status"], status)
+            self.assertEqual(original in result["answer"], status == "passed")
+            self.assertIn("全部方差来自两组", result["answer"])
+            turns = json.loads(self.http.request.call_args_list[2].args[2])["messages"]
+            self.assertNotIn("未回答数值", str(turns))
+            self.assertEqual(json.loads(turns[1]["content"])["candidate"], original)
+
+    def test_wrong_rewrite_is_not_delivered_after_positive_verdict(self):
+        q = dict(QUESTION, topic="hatten", question="v=0.8，死亡概率25%，年末给付800，年末准备金500，条件方差0")
+        wrong = "只看损失相对其组均值的偏差。"
+        self.response.read.side_effect = list(map(upstream, ["死亡发生在年末。", PASS, wrong, PASS]))
+        _, result = self.call(q)
+        self.assertEqual(result["review"]["status"], "fallback")
+        self.assertIn("组内贡献为零", result["answer"])
+        self.assertNotIn(wrong, result["answer"])
+
+    def test_fixed_path_order_and_scope(self):
+        card = CARDS["timing"]
+        q = "两年定期寿险身故即付固定保额，利息力0.02，死亡力分年恒定。甲先0.03后0.08，乙先0.08后0.03。"
+        self.assertIn("严格大于甲组", tutor.fixed_reasoning(card, q))
+        self.assertIn("期望现值均为", tutor.fixed_reasoning(card, q.replace("0.02", "零")))
+        for other in [q+"仅给思路", q.replace("乙先0.08", "乙先0.07"),
+                      q.replace("两年", "三年"), q.replace("固定", "递减")]:
+            self.assertEqual(tutor.fixed_reasoning(card, other), "")
+
+    def test_risk_and_correlated_losses_survive_review_failure(self):
+        with patch.object(tutor, "complete", side_effect=TimeoutError()):
+            for amount, sign in [(250, "为负"), (300, "为零"), (600, "为正")]:
+                q = f"本年死亡年末给付{amount}元，生存者年末准备金300元，风险净额符号？方差呢？"
+                _, result = self.call(dict(QUESTION, topic="risk", question=q))
+                self.assertIn(sign+"，单位元", result["answer"])
+                self.assertIn("方差总是非负", result["answer"])
+            _, result = self.call(dict(QUESTION, topic="pooling", question="两两相关系数相同，平均损失方差如何推导？"))
+            self.assertIn(r"i\ne j", result["answer"])
+            self.assertIn("不能仅从同分布推出", result["answer"])
+
+    def test_qualified_terms_and_reserve_mean(self):
+        for key, bad, good in [
+                ("pooling", r"各单同分布，故方差相等且 $\mathrm{Cov}(L_i,L_j)=0.1$。",
+                 "同分布本身不能推出协方差。"),
+                ("limited", "$B_{h-1}$ 是剩余给付在时刻 $h-1$ 的现值。",
+                 "$B_{h-1}$ 是剩余给付在时刻 $h-1$ 的条件期望现值。"),
+                ("initial", "年金现值因子是后续各期保费折现后的合计。", "年金因子是单位保费流的期望现值。")]:
+            self.assertTrue(tutor.rule_feedback(CARDS[key], "", bad))
+            self.assertFalse(tutor.rule_feedback(CARDS[key], "", good))
+
     def test_bridge_shared_by_writer_reviewer_and_timeout(self):
         q = dict(QUESTION, topic="risk", question="用第12章 Thiele 方程对比风险净额和成本。")
         self.response.read.side_effect = [upstream("未审查的说明"), TimeoutError()]
