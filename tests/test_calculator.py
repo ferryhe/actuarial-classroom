@@ -13,8 +13,10 @@ class CalculatorTests(unittest.TestCase):
         calc = tutor.calculate(topic, question)
         self.assertIsNotNone(calc, question)
         self.assertEqual(calc["result"], expected)
+        self.assertTrue(calc["conclusion"].strip())
         for text in fragments:
-            self.assertIn(text, calc["steps"] + calc["check"])
+            self.assertIn(text, calc["steps"] + calc["check"] + calc["conclusion"])
+        return calc["conclusion"]
 
     def test_conditional_deaths(self):
         self.check("udd", "年死亡概率24%，已活至x+0.25岁，x+0.75岁前死亡概率？",
@@ -75,7 +77,22 @@ class CalculatorTests(unittest.TestCase):
             with self.subTest(topic=topic, text=text):
                 self.assertIsNone(tutor.calculate(topic, text))
 
+    def test_conclusions_follow_parameters_before_rounding(self):
+        for topic, text, result, fact in (
+            ("udd", "年死亡率0.2，x+0.4岁到x+0.6岁死亡的条件概率？", "0.0435", "分母为 $0.92$"),
+            ("term", "3年期死亡险，保额200元，死亡年末付，v=0.9，死亡率0、0、100%", "145.80", "3 年"),
+            ("dueann", "4年期期初年金，每期给付3元，v=0.5，生存概率1、1、0.5", "5.437500", "累计生存概率为 $0.5$"),
+            ("annualpremium", "终身保额5000元，年初缴费，年末赔付，年利率4%，各年死亡概率为2%",
+             "96.15", r"P=Svq=\frac{Sq}{1+i}=\frac{1250}{13}"),
+            ("initial", "毛保费？给付现值360，固定费用现值0，年金因子4，首期佣金10%，续期佣金10%", "100.00", "$3.6$"),
+            ("hatten", "v=0.8，死亡概率25%，年末给付500，年末准备金500，条件方差100", "48.00", "0+48=48"),
+            ("inferq", "年初准备金10，保费20，年利率0%，死亡年末给付60，年末准备金0", "0.5000", r"q=\frac{30}{60}"),
+            ("thiele", "准备金300，死亡即付1200，利息力0.04，死亡力0.02，保费率5.999，求变化率", "0.00", "下降"),
+        ):
+            with self.subTest(topic=topic):
+                self.assertIn(fact, self.check(topic, text, result))
+
     def test_reject_mismatch_before_rounding(self):
         with self.assertRaises(ArithmeticError):
-            tutor.verified(1, 1, Fraction(10001, 10000), "", "")
-        self.assertEqual(tutor.display(Fraction("1.005"), "元", "", "", 2)["result"], "1.01")
+            tutor.verified(1, 1, Fraction(10001, 10000), "", "", conclusion="不应发布")
+        self.assertEqual(tutor.display(Fraction("1.005"), "元", "", "", 2, "")["result"], "1.01")

@@ -103,7 +103,7 @@ function tutorView(c){
     (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
     '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
     prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
-  return '<p class="sub tutor-info" id="tutorInfo">写明条件和数值，支持的题型会由程序计算并验算。请核对识别出的参数。发送后，DeepSeek 会收到问题、最近两轮对话和相关知识卡或计算过程。请勿填写个人信息。</p>'+
+  return '<p class="sub tutor-info" id="tutorInfo">写明条件和数值。支持的题型由程序计算、验算并给出精算结论，DeepSeek 解释原理。请核对识别出的参数。发送后，DeepSeek 会收到问题、最近两轮对话和相关知识卡或计算过程与结论。请勿填写个人信息。</p>'+
     '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
     (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
 }

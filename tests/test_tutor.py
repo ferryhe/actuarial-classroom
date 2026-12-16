@@ -136,7 +136,7 @@ class TutorTests(unittest.TestCase):
         self.assertIn("生存时的未来损失折回年初", response["answer"])
         self.assertNotIn("死亡发生在年末", response["answer"])
         self.assertNotIn("准备金本身的波动", response["answer"])
-        self.assertIn("只有生存组的未来损失仍有波动", response["answer"])
+        self.assertIn("组内方差只计入生存组未来损失的条件方差", response["answer"])
         self.assertIn("死亡给付在年末支付，生存组仍有未来风险", response["answer"])
 
     def test_explanations_exclude_observed_contradictions(self):
@@ -149,9 +149,29 @@ class TutorTests(unittest.TestCase):
             ("thiele", "死亡风险项带来的减少超过了利息和保费带来的增加。", "死亡时释放已有准备金。"),
         ):
             with self.subTest(topic=topic), patch.object(tutor, "complete", return_value=wrong + valid):
-                calc = dict(result="1", unit="元", steps="推导", check="核对")
+                calc = dict(result="1", unit="元", steps="推导", check="核对", conclusion="程序给出的结论")
                 reply = tutor.checked_reply(FAKE_KEY, [], calc, topic)
                 self.assertEqual(reply["answer"].split("**DeepSeek 讲解**")[-1].strip(), valid)
+
+    def test_program_conclusion_survives_bad_explanation(self):
+        q = dict(QUESTION, topic="annualpremium", question=(
+            "终身保额1000元，年初缴费，死亡年末付，年利率5%，各年死亡率3%"))
+        bad = "给付现值与年金现值相除，保费便只取决于给付额和年金的比值。"
+        good = "延后一年须多生存一年，并多折现一年。"
+        for text in (good + bad, bad + "**精算结论（程序生成）** 错误总结。"):
+            with self.subTest(text=text), patch.object(tutor, "complete", return_value=text) as model:
+                status, data = self.call(q)
+                self.assertEqual(status, 200)
+                answer = data["answer"]
+                title = "**精算结论（程序生成）**"
+                self.assertEqual(answer.count(title), 1)
+                self.assertNotIn("取决于", answer)
+                self.assertNotIn("错误总结", answer)
+                self.assertEqual(data["calculation"]["explained"], good in text)
+                self.assertEqual(good in answer, good in text)
+                checked = answer.split("**DeepSeek 讲解**")[0].strip()
+                self.assertIn(checked, model.call_args.args[1][0]["content"])
+                self.assertIn(r"P=Svq=\frac{Sq}{1+i}=\frac{200}{7}", checked.split(title)[1])
 
     def test_failed_check_never_calls_model(self):
         with patch.object(tutor, "calculate", side_effect=ArithmeticError):
@@ -164,6 +184,8 @@ class TutorTests(unittest.TestCase):
         status, data = self.call(dict(QUESTION, question="年度死亡概率36%，半年生存概率是多少？"))
         self.assertEqual(status, 200)
         self.assertEqual(data["calculation"], {"result": "0.8200", "unit": "", "explained": False})
+        self.assertIn("精算结论（程序生成）", data["answer"])
+        self.assertIn("半年死亡概率是全年死亡概率的一半", data["answer"])
         self.assertIn("程序验算", data["answer"])
         self.assertNotIn("DeepSeek 讲解", data["answer"])
 

@@ -207,9 +207,10 @@ async function testTutor(){
     assert(html().includes('class="katex"'));
   }
   assert(html().includes('未经程序核算'));
-  fixture.fetch=async()=>({ok:true,json:async()=>({answer:'**程序计算**　$0.82$',calculation:{result:'0.82',explained:true}})});
+  fixture.fetch=async()=>({ok:true,json:async()=>({answer:'**程序计算**　$0.82$\n\n**精算结论（程序生成）**　${}_{{0.5}}p_x=1-q_x/2$。\n\n**DeepSeek 讲解**　按时间插值。',calculation:{result:'0.82',explained:true}})});
   await ask('计算题');
   assert(html().includes('程序已核算 · DeepSeek 讲解'));
+  assert(html().includes('精算结论（程序生成）') && html().includes('按时间插值。'));
   assert(!html().includes('katex-error'));
   fixture.fetch=async()=>({ok:false,status:422,json:async()=>({})});
   await ask('请验算');
