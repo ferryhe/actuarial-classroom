@@ -441,13 +441,20 @@ def prose_feedback(topic, draft):
                 scope = re.findall(r"期望现值|现值期望|均值|一阶矩|方差|二阶矩", clause[:once.start()])
                 if not scope or scope[-1] in ("方差", "二阶矩"):
                     return RELATIONS[topic][2]
+    if re.search(r"第[0零〇](?:(?:至|到|[-~～—–])第?(?:\d+|[一二三四五六七八九十]+|n[-−]1))?个?(?:保单)?年", text):
+        return ANNUITY_TIMING
     if topic in ("dueann", "immediate"):
-        if re.search(r"第[0零〇](?:(?:至|到|[-~～—–])第?(?:\d+|[一二三四五六七八九十]+|n[-−]1))?个?(?:保单)?年", text):
-            return ANNUITY_TIMING
         for timepoint, year, edge in re.findall(
                 r"时[刻点](\d{1,4})(?:即为|对应|为|是|即|[（(=])第(\d{1,4})个?(?:保单)?年度?(初|末|开始|结束)", text):
             if int(year) != int(timepoint) + (edge in ("初", "开始")):
                 return ANNUITY_TIMING
+    if topic == "immediate":
+        for clause in re.split(r"[。！？；]", text):
+            for target, action in re.findall(
+                    r"(?:改为|改成|改作|改至|转为|换成)(期[初末])付?[^。；]{0,14}?"
+                    r"(删去|去掉|减去|移除|补入|补上|加入|增加|加上)(?:了)?(?:时刻|时点)?[0零](?!\d)", clause):
+                if (target == "期初") != (action in ("补入", "补上", "加入", "增加", "加上")):
+                    return "改付方向与零时点现金流矛盾。按卡片 timeline 逐笔核对新增和删去的给付，再写新减旧。"
     if topic == "timing" and re.search(
             r"(?:被积函数|死亡密度|死亡概率密度)(?:即|就是|等于|化为|为|是)生存(?:函数|概率|率)的导数(?!的负|取负|再取|乘)"
             r"|(?<![-−])f\(t\)=S['′]\(t\)(?=[，。；,.;]|$)", text):
@@ -489,6 +496,9 @@ def tutor_reply(key, turns, calc, topic, card):
     if topic in ("pure", "dueann", "immediate"):
         context = SURVIVAL_PV + "\n" + context
         audit += "\n" + SURVIVAL_PV
+    if topic == "immediate":
+        context = card["timeline"] + "按题目方向列新增与删去的给付，核对新减旧。\n" + context
+        audit += "\n" + card["timeline"] + "逐字比对增删方向，文字与公式相反时必须驳回。"
     if topic == "pure":
         audit += "\n核对方差、二阶矩与均值的折现幂次。不要把均值中的单次折现规则套到方差上，即使公式正确也要检查后面的文字。"
     if topic == "proportional":
@@ -513,7 +523,7 @@ def tutor_reply(key, turns, calc, topic, card):
                         {"role": "user", "content": material}]
             feedback = review_feedback(complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic)
             feedback = feedback or prose_feedback(topic, draft)
-            if outside(card, draft):
+            if outside(card, draft, question):
                 feedback = "去掉超出知识卡和直接关联范围的内容。"
             if calc and (re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
                          or (topic in OMIT and re.search(OMIT[topic], draft))):
@@ -627,20 +637,32 @@ def mentions(card, text):
                if len(s) >= 2)
 
 
-def lesson(card, question):
-    content = {k: v for k, v in card.items() if not k.startswith("_")}
+def references(card, question):
     selected = chapters(question)
-    content["关联依据"] = [
+    return [
         {k: link[k] for k in ("chapter", "title", "idea", "formula", "condition", "boundary", "timeline", "unit")}
         for link in card["_links"] if link["chapter"] in selected or mentions(link, question)]
+
+
+def lesson(card, question):
+    content = {k: v for k, v in card.items() if not k.startswith("_")}
+    content["关联依据"] = references(card, question)
     return json.dumps(content, ensure_ascii=False, separators=(",", ":"))
 
 
-def outside(card, text):
+def outside(card, text, question=None):
     allowed = {card["chapter"], *(c["chapter"] for c in card["_links"])}
+    if OUTSIDE.search(text) or chapters(text) - allowed:
+        return True
     folded = text.casefold()
-    return bool(OUTSIDE.search(text) or chapters(text) - allowed
-                or any(title in folded for title in card["_other"]))
+    other = [term for term in card["_other"] if term in folded]
+    if not other:
+        return False
+    # A direct reference can mention another card title as a condition, e.g.
+    # immediate payment in Thiele's equation. Use only the supplied reference text.
+    material = references(card, question or text)
+    return any(not any(term in str(value).casefold() for link in material for value in link.values())
+               for term in other)
 
 
 def in_scope(card, question):

@@ -98,6 +98,22 @@ class TutorTests(unittest.TestCase):
             self.assertEqual((status, result.get("review")), (200, {"status": "restricted", "calls": []}), q)
         self.transport.assert_not_called()
 
+    def test_annuity_switch_preserves_the_sign_of_the_first_payment(self):
+        self.assertTrue(tutor.prose_feedback("timing", "以第0年初为估值时点。"))
+        for target, add, remove in [("期初", "补入", "删去"), ("期末", "删去", "补入")]:
+            for verb, wrong in [(add, False), (remove, True)]:
+                text = f"改为{target}付时，{verb}时刻 $0$ 的首笔。"
+                self.assertEqual(bool(tutor.prose_feedback("immediate", text)), wrong)
+
+    def test_scope_includes_conditions_of_selected_reference_only(self):
+        card = CARDS["risk"]
+        q = "联系第12章 Thiele 方程说明死亡即付时的风险净额。"
+        self.assertTrue(tutor.in_scope(card, q))
+        self.assertFalse(tutor.outside(card, "连续模型为死亡即付。", q))
+        self.assertTrue(tutor.outside(card, "请讲死亡即付。", "年末风险净额是什么？"))
+        self.assertTrue(tutor.outside(card, "继续推导第4章的死亡即付。", q))
+        self.assertTrue(tutor.outside(card, "再讲首年额外佣金。", q))
+
     def test_out_of_scope_draft_is_not_published(self):
         self.response.read.side_effect = [upstream("接下来推荐股票。"), upstream(PASS)] * 2
         _, data = self.call()
