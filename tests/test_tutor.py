@@ -122,18 +122,35 @@ class TutorTests(unittest.TestCase):
         q = dict(QUESTION, topic="hatten", question=(
             "折现因子0.95，死亡概率0.2，死亡年末给付1000元，年末准备金200元，条件方差2500元²"))
         self.response.read.return_value = json.dumps({"choices": [{"message": {
-            "content": "由于死亡发生在年末，两部分都要折现。死亡给付在年末支付，生存组仍有未来风险。"
+            "content": "由于死亡发生在年末，两部分都要折现。组内方差来自生存时年末准备金本身的波动。"
+                       "死亡给付在年末支付，生存组仍有未来风险。"
         }}]}).encode()
         status, response = self.call(q)
         self.assertEqual(status, 200)
         system = json.loads(self.http.request.call_args.args[2])["messages"][0]["content"]
         self.assertIn("区分年内死亡和年末给付", system)
+        self.assertIn("年末准备金是确定的均值", system)
         self.assertEqual(response["calculation"]["result"], "94221.00")
         self.assertIn("死亡可发生在年内任一时刻", response["answer"])
         self.assertIn("死亡年度末给付", response["answer"])
         self.assertIn("生存时的未来损失折回年初", response["answer"])
         self.assertNotIn("死亡发生在年末", response["answer"])
+        self.assertNotIn("准备金本身的波动", response["answer"])
+        self.assertIn("只有生存组的未来损失仍有波动", response["answer"])
         self.assertIn("死亡给付在年末支付，生存组仍有未来风险", response["answer"])
+
+    def test_explanations_exclude_observed_contradictions(self):
+        for topic, wrong, valid in (
+            ("udd", "死亡在一年内按人数线性减少。", "区间死亡人数等于两端生存人数之差。"),
+            ("term", "倒推法把未来给付价值逐年后移。", "从满期折回签单时点。"),
+            ("annualpremium", "等额死亡率使公比相同。保费积累与死亡给付相等。", "应比较期望死亡给付。"),
+            ("initial", "佣金比例随缴费期数增加。", "首期佣金单独计算。"),
+            ("thiele", "死亡风险项带来的减少超过了利息和保费带来的增加。", "死亡时释放已有准备金。"),
+        ):
+            with self.subTest(topic=topic), patch.object(tutor, "complete", return_value=wrong + valid):
+                calc = dict(result="1", unit="元", steps="推导", check="核对")
+                reply = tutor.checked_reply(FAKE_KEY, [], calc, topic)
+                self.assertEqual(reply["answer"].split("**DeepSeek 讲解**")[-1].strip(), valid)
 
     def test_failed_check_never_calls_model(self):
         with patch.object(tutor, "calculate", side_effect=ArithmeticError):
