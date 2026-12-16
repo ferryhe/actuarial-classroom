@@ -60,6 +60,85 @@ class TutorTests(unittest.TestCase):
         self.assertNotIn(FAKE_KEY.encode(), content)
         return int(head.split()[1]), json.loads(content)
 
+    def test_bridge_shared_by_writer_reviewer_and_timeout(self):
+        q = dict(QUESTION, topic="risk", question="用第12章 Thiele 方程对比风险净额和成本。")
+        self.response.read.side_effect = [upstream("未审查的说明"), TimeoutError()]
+        _, reply = self.call(q)
+        self.assertEqual(reply["review"]["status"], "fallback")
+        self.assertNotIn("未审查", reply["answer"])
+        self.assertNotIn("calculation", reply)
+        for fragment in ("V_{h+1}", "元/年", "死亡力为正", "课程推导"):
+            self.assertIn(fragment, reply["answer"])
+            for call in self.http.request.call_args_list:
+                self.assertIn(fragment, json.loads(call.args[2])["messages"][0]["content"])
+
+    def test_course_fallback_has_no_model_content_or_hint_spoilers(self):
+        with patch.object(tutor, "complete", side_effect=TimeoutError()):
+            for key, card in CARDS.items():
+                turns = tutor.messages(dict(QUESTION, topic=key, question="推导这个公式"), CARDS)
+                reply = tutor.tutor_reply("", turns, None, key, card)
+                self.assertEqual(reply["review"]["status"], "fallback")
+                self.assertIn(card["formula"], reply["answer"])
+                self.assertIn(card["boundary"], reply["answer"])
+                self.assertLess(len(reply["answer"]), 6000)
+            for q in ["请联系第1章延期死亡，只给提示", "不要直接告诉我答案，给我一道变式题"]:
+                _, reply = self.call(dict(QUESTION, topic="term", question=q))
+                self.assertIn("知识卡提示", reply["answer"])
+                self.assertNotIn("$", reply["answer"])
+                self.assertNotIn("课程推导", reply["answer"])
+
+    def test_switch_direction_and_rules_on_changed_parameters(self):
+        for a, b, start, end in [("期初", "期末", "n", "0"), ("期末", "期初", "0", "n")]:
+            q = f"十二年期等额年金，{a}付改为{b}付。"
+            c = CARDS["immediate"]
+            self.assertEqual(tutor.payment_change(c, q)[:2], (start, end))
+            self.assertTrue(tutor.rule_feedback(c, q, f"应删去时刻{start}的给付。"))
+            self.assertFalse(tutor.rule_feedback(c, q, f"应删去时刻{end}的给付。"))
+        self.assertIsNone(tutor.payment_change(c, "终身年金期初改期末"))
+        self.assertIsNone(tutor.payment_change(c, "递增年金期初改期末"))
+        for key, wrong, valid in [
+            ("risk", "年度随机损失的单位是元²", "损失方差单位为元²"),
+            ("thiele", "死亡力单位为元/年", "死亡力单位为年⁻¹"),
+            ("risk", "风险净额单位是元/年", "风险净额单位为元"),
+            ("limited", "未来已无保费，尚未收当期保费", "未来已无保费，剩余保障仍在"),
+            ("proportional", "必须期初缴费", "缴费因子匹配实际缴费时间"),
+        ]:
+            self.assertTrue(tutor.rule_feedback(CARDS[key], "", wrong), wrong)
+            self.assertFalse(tutor.rule_feedback(CARDS[key], "", valid), valid)
+        self.assertTrue(tutor.prose_feedback("limited", "时刻 9 为第 9 年初。"))
+
+    def test_limit_is_a_condition_not_a_new_premium(self):
+        card = CARDS["limited"]
+        for k, count in ((0, 9), (8, 1), (9, 0), (11, 0)):
+            q = f"只在前9年年初缴费，时刻{k}还要缴几次？"
+            self.assertEqual(tutor.remaining_payments(card, q), count)
+            self.assertEqual(bool(tutor.rule_feedback(card, q, "尚未收当期保费")), count == 0)
+        self.assertIsNone(tutor.remaining_payments(card, "前5年年初缴费，在时刻3.5"))
+        self.assertFalse(tutor.rule_feedback(CARDS["risk"], "", "方差单位为元$^2$"))
+        self.assertIsNone(tutor.calculate("udd", "年死亡率0.2，半年生存概率多少？只说下一步"))
+
+    def test_program_rejects_wrong_units_even_after_positive_vote(self):
+        verdict = upstream('{"passed":true,"feedback":"","claim":null}')
+        self.response.read.side_effect = [upstream("风险净额单位是元²"), verdict,
+                                          upstream("风险净额单位是元"), verdict]
+        _, reply = self.call(dict(QUESTION, topic="risk", question="解释风险净额的单位。"))
+        self.assertEqual(reply["review"]["status"], "corrected")
+        self.assertEqual(reply["answer"], "风险净额单位是元")
+
+    def test_bridge_selection_is_direct_and_specific(self):
+        for key, question, expected in (
+                ("term", "联系第1章解释定期保险", "不要求独立"),
+                ("limited", "用第5章解释期初限缴", "h-1"),
+                ("immediate", "请联系第4章纯生存保险", "严格增加"),
+                ("thiele", "请联系第10章准备金逐年递推", ""),
+                ("risk", "联系第11章反推死亡率", "")):
+            steps = tutor.course_steps(CARDS[key], question)
+            if expected:
+                self.assertIn(expected, steps)
+            else:
+                self.assertEqual(steps, "")
+        self.assertNotIn("课程推导", tutor.course_steps(CARDS["risk"], "先给提示，比较第12章。"))
+
     def test_course_scope_and_variable_units(self):
         self.assertEqual({c["chapter"] for c in CARDS.values()}, {1, 4, 5, 8, 9, 10, 11, 12})
         self.assertEqual({k for k, c in CARDS.items() if "calculator" in c}, tutor.FOCUS.keys())

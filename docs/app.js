@@ -168,6 +168,13 @@ function render(to=tab,reset=true){
 function conceptDetails(c){
  const {concepts,variables,units}=ONTOLOGY;
  const info=concepts[c.id],calc=info.calculator;
+ const derivations=ONTOLOGY.derivations.flatMap(({pair,steps})=>{
+  const id=pair.find(key=>key!==c.id);
+  if(!pair.includes(c.id)||!info.related.includes(id))return [];
+  const other=CARDS.find(d=>d.id===id);
+  return ['<details class="bridge"><summary>联系「'+esc(other.title)+'」推导</summary><ol>'+
+   steps.map(step=>'<li>'+fmt(step)+'</li>').join('')+'</ol></details>'];
+ });
  const links=info.related.map(id=>{
   const other=CARDS.find(d=>d.id===id);
   return '<a class="chip" href="#study/'+id+'">第 '+(other.chapter||1)+' 章 · '+esc(other.title)+'</a>';
@@ -180,7 +187,7 @@ function conceptDetails(c){
   '<dl>'+info.variables.map(id=>{
     const v=variables[id];
     return '<dt>'+eq(v.symbol)+'　'+esc(v.name)+' · '+esc(units[v.unit])+'</dt><dd class="sub">'+esc(v.domain)+'</dd>';
-  }).join('')+'</dl><div class="actions"><b class="sub">跨章关联</b>'+links.join(' ')+'</div></details>';
+  }).join('')+'</dl><div class="actions"><b class="sub">跨章关联</b>'+links.join(' ')+'</div>'+derivations.join('')+'</details>';
 }
 function studyView(c){
  let lab=['udd','balducci','cfm'].includes(c.id);

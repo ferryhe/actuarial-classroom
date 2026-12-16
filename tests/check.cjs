@@ -36,6 +36,15 @@ assert(element('main').innerHTML.includes('寿险精算'));
 const chapters=run('courses[0].chapters');
 assert.equal(new Set(run('CARDS.map(c=>c.id)')).size,65);
 assert.equal(run('Object.keys(ONTOLOGY.concepts).length'),65);
+assert.equal(run('ONTOLOGY.derivations.length'),12);
+for(const {pair:[id,linked],steps} of run('ONTOLOGY.derivations')){
+  assert.equal(steps.length,3);
+  const c=run('CARDS.find(c=>c.id==="'+id+'")');
+  const target=run('CARDS.find(c=>c.id==="'+linked+'")');
+  const html=env.conceptDetails(c);
+  assert(html.includes('联系「'+target.title+'」推导'),id);
+  assert(!env.tutorAnswer(steps.join('\\n')).includes('katex-error'),id);
+}
 for(const c of run('CARDS')){
   const html=env.conceptDetails(c);
   assert(html.includes('适用条件')&&!html.includes('katex-error')&&!html.includes('undefined'),c.id);

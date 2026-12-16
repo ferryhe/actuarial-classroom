@@ -78,7 +78,7 @@ def calculate(topic, question, card=None):
     """Recognize explicit actuarial inputs. Unsupported or ambiguous cases stay unverified."""
     if card is None:
         card = bundled_cards().get(topic)
-    if not card or card["id"] != topic or "calculator" not in card:
+    if not card or card["id"] != topic or "calculator" not in card or HINT.search(question):
         return None
     rule = card["calculator"]
     s = re.sub(r"\s+", "", question).translate(str.maketrans("％，。", "%,；"))
@@ -443,11 +443,10 @@ def prose_feedback(topic, draft):
                     return RELATIONS[topic][2]
     if re.search(r"第[0零〇](?:(?:至|到|[-~～—–])第?(?:\d+|[一二三四五六七八九十]+|n[-−]1))?个?(?:保单)?年", text):
         return ANNUITY_TIMING
-    if topic in ("dueann", "immediate"):
-        for timepoint, year, edge in re.findall(
-                r"时[刻点](\d{1,4})(?:即为|对应|为|是|即|[（(=])第(\d{1,4})个?(?:保单)?年度?(初|末|开始|结束)", text):
-            if int(year) != int(timepoint) + (edge in ("初", "开始")):
-                return ANNUITY_TIMING
+    for timepoint, year, edge in re.findall(
+            r"时[刻点](\d{1,4})(?:即为|对应|为|是|即|[（(=])第(\d{1,4})个?(?:保单)?年度?(初|末|开始|结束)", text):
+        if int(year) != int(timepoint) + (edge in ("初", "开始")):
+            return ANNUITY_TIMING
     if topic == "immediate":
         for clause in re.split(r"[。！？；]", text):
             for target, action in re.findall(
@@ -467,6 +466,124 @@ def prose_feedback(topic, draft):
             r"(?:年度|实际)(?:随机)?损失(?:或方差)?(?:值)?只需(?:知道)?风险净额[、和与](?:死亡率|死亡概率)[、和与]折现率[，。；]", text):
         return RELATIONS[topic][2]
     return ""
+
+
+HINT = re.compile(r"提示|不(?:要|给|直接|用给|想看).{0,6}(?:解答|答案|结果|结论)|别给|先不|仅给思路|只给思路|只说下一步|出道题|出题|变式题")
+SWITCH = re.compile(r"(期[初末])(?:付|给付|支付)?(?:改[为成作至]?|转[为成]|换成)(期[初末])")
+
+
+def payment_change(card, question):
+    if card["id"] not in ("immediate", "dueann") or re.search("终身|变额|递增|递减|分次|月付", question):
+        return None
+    switches = SWITCH.findall(re.sub(r"\s+", "", question))
+    if len(switches) != 1:
+        return None
+    old, new = switches[0]
+    direction = card["_offsets"][old] - card["_offsets"][new]
+    if not direction:
+        return None
+    add, remove = ("0", "n") if direction > 0 else ("n", "0")
+    delta = "1-{}_nE_x" if direction > 0 else "{}_nE_x-1"
+    return (add, remove, f"等额定期年金由{old}改为{new}，新增时刻 ${add}$ 的给付，"
+            f"删去时刻 ${remove}$ 的给付。每期 $B$ 元，签单时期望现值新减旧为 $B({delta})$。"
+            "其中 ${}_nE_x=v^n{}_np_x$。")
+
+
+def remaining_payments(card, question):
+    """Only extract explicit term and valuation time for level annual premiums in advance."""
+    if card["id"] != "limited" or not re.search(r"年初|期初", question) or re.search("分次|月缴|季缴|已收|收取后", question):
+        return None
+    terms = re.findall(r"(?:限缴|前)\s*(\d{1,3})\s*年", question)
+    times = re.findall(r"时刻\s*(\d{1,3})(?![\d.、])", question)
+    if len(terms) != 1 or not times or len(set(times)) != 1 or not int(terms[0]):
+        return None
+    return max(int(terms[0]) - int(times[0]), 0)
+
+
+def rule_feedback(card, question, draft):
+    """Check explicit assertions, not quoted counterexamples or a student's question."""
+    text = re.sub(r"[\s$]", "", re.sub(r"“[^”]*”|「[^」]*」", "", draft))
+    text = re.sub(r"元\^\{?2\}?", "元²", text)
+    remaining = remaining_payments(card, question)
+    if remaining is not None:
+        if not remaining and re.search("尚未收当期保费|当期仍[需应]缴费|本期保费确定收取", text):
+            return card["boundary"]
+        if remaining and re.search("当期保费(?:也|还)?(?:需要|须)生存加权|当期还要折现一年", text):
+            return card["boundary"]
+    change = payment_change(card, question)
+    if change and len(SWITCH.findall(text)) <= 1:
+        add, remove, explanation = change
+        for verb, point in re.findall(
+                r"(?<!不)(新增|补入|补上|加入|删去|去掉|移除)(?:了)?(?:时刻|时点)([0零n]|\d+)(?!\d)", text):
+            expected = add if verb in ("新增", "补入", "补上", "加入") else remove
+            if (point in ("0", "零")) != (expected == "0"):
+                return explanation
+    for name, unit in card["_units"].items():
+        if name not in text or (name in ("方差", "标准差") and card["chapter"] == 1):
+            continue
+        for actual in re.findall(re.escape(name) + r"(?:的)?(?:单位(?:为|是)?|以)(元平方|元²|元/年|元/期|元|年⁻¹|人年|无量纲)(?![²/每平])", text):
+            if unit.startswith("概率"):
+                unit = "无量纲"
+            if actual.replace("元平方", "元²") != unit:
+                return f"核对量纲，{name}按{unit}计。区分金额、每期金额、变化率和方差。"
+    if card["id"] == "proportional" and re.search(
+            r"以上均为每期毛保费|必须(?:按|为|是)?期初缴费|若.{0,6}另有所指.{0,8}不能直接判断", text):
+        return card["boundary"] + "只有 G 表示每期毛保费，不能混称所有量。"
+    if card["id"] == "limited" and re.search(r"缴费已结束|未来已无保费|剩余缴费期数为零", text) and re.search(
+            r"尚未收当期保费|当期仍[需应]缴费", text):
+        return card["boundary"]
+    if card["id"] == "pooling" and re.search(r"区间(?:是|为).{0,12}平均损失", draft):
+        return "平均损失是随机变量，区分标准差和方差。"
+    if re.search("不代算|不要代入数字|不代入数值", question) and re.search(r"\d+(?:\\cdot|×|\*)[A-Za-z]+=\d+", text):
+        return "学生要求不代算，仅说明系数为零、右侧为正等条件及其含义。"
+    return ""
+
+
+def course_steps(card, question):
+    """Only use a direct link named in this turn. Never import a linked example."""
+    if HINT.search(question):
+        return ""
+    requested = chapters(question) - {card["chapter"]}
+    for link in sorted(card["_links"], key=lambda c: not mentions(c, question)):
+        if link["chapter"] == card["chapter"]:
+            continue
+        if requested and link["chapter"] not in requested:
+            continue
+        if link["chapter"] not in requested and link["title"] not in question:
+            continue
+        if (link["chapter"] in requested and not mentions(link, question)
+                and any(c["chapter"] == link["chapter"] and mentions(c, question) for c in card["_links"])):
+            continue
+        steps = card["_derivations"].get(link["id"])
+        if steps:
+            return (f"**课程推导 · 第{card['chapter']}章与第{link['chapter']}章**\n"
+                    + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)))
+    return ""
+
+
+def course_fallback(card, question):
+    if HINT.search(question):
+        names = "、".join(v["name"] for v in card["variables"][:3])
+        return f"**知识卡提示**　先在题目中标出「{card['title']}」涉及的量，如{names}。哪一项是已知条件，哪一项是要求的量？"
+    change = payment_change(card, question)
+    if change:
+        return "**课程推导**　" + change[2] + "\n" + card["boundary"] + "。"
+    remaining = remaining_payments(card, question)
+    if remaining is not None:
+        fact = ("当期已确定收取，其后各期才按生存概率加权。" if remaining else
+                "当期和后续均无保费可扣，准备金等于剩余给付的条件期望现值。")
+        return ("**课程推导**　在时刻 $k$ 在保且当期缴费前，若期初共缴 $h$ 年，最多还缴"
+                r" $\max(h-k,0)$ 笔。" + fact + "保障是否结束要另看保险期限。")
+    if card["id"] == "timing" and "instant" in card["_derivations"] and "给付" in question and "死亡力" in question:
+        return "**课程推导**\n" + "\n".join(card["_derivations"]["instant"])
+    detail = card["proof"].split("\n\n")[0]
+    if card["id"] == "initial" and "不代算" in question:
+        return ("**课程推导**　令 $a$ 为期初缴费因子，每元毛保费扣佣后的有效因子为"
+                r" $D=(1-\beta_0)+(a-1)(1-\beta_r)$。收支平衡要求 $DG=B+F$。"
+                "若只有首期且佣金耗尽该期收入，则有效因子为零。给付与固定费用合计为正时无有限解。")
+    return (f"**知识卡推导 · {card['title']}**\n{card['idea']}\n"
+            f"**适用条件**　{card['condition']}。\n$${card['formula']}$$\n{detail}\n"
+            f"**边界**　{card['boundary']}。请按题设核对条件，本段未代算具体数值。")
 
 
 def tutor_reply(key, turns, calc, topic, card):
@@ -505,6 +622,25 @@ def tutor_reply(key, turns, calc, topic, card):
         notation = r"区分单期费用和全部费用的期望现值。公式中使用单个反斜线引导命令，如 $\beta G$ 和 $\ddot a$，不得在命令前添加换行。"
         context = notation + "\n" + context
         audit += "\n" + notation
+    steps = "" if calc else course_steps(card, question)
+    if steps:
+        reference_note = ("下列课程推导会先展示给学生。请针对题中条件解释结论，不重复整段推导。"
+                          "审查补充讲解时将这些步骤视为学生已知，不能因未复述而驳回。\n" + steps)
+        context += "\n" + reference_note
+        audit += "\n" + reference_note
+    if not calc and re.search("不代算|不要代入数字|不代入数值", question):
+        context += "\n只用符号与文字分析可解性，不把数字代入公式。"
+        audit += "\n学生明确禁止代入数字，核对这一要求。"
+    if not calc and not HINT.search(question):
+        remaining = remaining_payments(card, question)
+        if remaining is not None:
+            basis = "缴费已经结束，无当期保费。" if not remaining else "当期确定收取，其后各笔有生存条件。"
+            context += "\n按缴费期限核对：" + basis
+            audit += "\n按缴费期限核对：" + basis
+        change = payment_change(card, question)
+        if change:
+            context += "\n本题方向：" + change[2]
+            audit += "\n本题方向：" + change[2]
     if topic in RELATIONS:
         extract, _, rule = RELATIONS[topic]
         context += "\n自检依据（仅在相关时使用，不得泄露提示题答案）：" + rule
@@ -522,7 +658,7 @@ def tutor_reply(key, turns, calc, topic, card):
             reviewer = [{"role": "system", "content": audit},
                         {"role": "user", "content": material}]
             feedback = review_feedback(complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic)
-            feedback = feedback or prose_feedback(topic, draft)
+            feedback = feedback or prose_feedback(topic, draft) or rule_feedback(card, question, draft)
             if outside(card, draft, question):
                 feedback = "去掉超出知识卡和直接关联范围的内容。"
             if calc and (re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
@@ -543,10 +679,12 @@ def tutor_reply(key, turns, calc, topic, card):
         note = "**DeepSeek 讲解**　" + draft if approved else "**课程讲解**　" + FALLBACK[topic]
         result["answer"] = math + "\n\n" + note
         result["calculation"] = {"result": calc["result"], "unit": calc["unit"], "explained": approved}
+    elif steps:
+        result["answer"] = steps + ("\n\n**DeepSeek 讲解**　" + draft if approved else "")
     elif approved:
         result["answer"] = draft
     else:
-        result["answer"] = f"**知识卡提示**　请对照「{card['title']}」，先标出题给条件、所求量和对应的时点。"
+        result["answer"] = course_fallback(card, question)
     return result
 
 
@@ -601,7 +739,14 @@ def load_cards(path):
             card["calculator"] = {**rule, "unit": "" if rule["unit"] == "prob" else units[rule["unit"]]}
         result[key] = card
 
+    offsets = registry["paymentOffsets"]
+    if offsets != {"期初": 0, "期末": 1}:
+        raise ValueError("Invalid payment offsets")
+    quantities = {name: units[variables[k]["unit"]] for name, k in registry["quantities"].items()}
     for key, card in result.items():
+        card["_offsets"] = offsets
+        card["_units"] = quantities
+        card["_derivations"] = {}
         # A single hop only. Do not copy (or recursively serialize) the course graph.
         links = by_id[key]["needs"] + concepts[key]["related"]
         card["_links"] = [result[k] for k in links]
@@ -610,6 +755,15 @@ def load_cards(path):
         card["_other"] = [term.casefold() for k, v in result.items() if k != key and k not in links
                           for term in [v["title"], *concepts[k].get("terms", [])]
                           if len(term) >= 3 and term.casefold() not in local]
+    for entry in registry["derivations"]:
+        a, b = entry["pair"]
+        steps = entry["steps"]
+        if (b not in concepts[a]["related"] or b in result[a]["_derivations"]
+                or len(steps) != 3 or not all(step.strip() for step in steps)):
+            raise ValueError(f"Invalid derivation: {a}, {b}")
+        result[a]["_derivations"][b] = steps
+        if a in concepts[b]["related"]:
+            result[b]["_derivations"][a] = steps
     return result
 
 

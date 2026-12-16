@@ -88,7 +88,7 @@ function tutorAnswer(s){
 }
 function tutorLabel(m){
   if(m.review==='restricted')return '超出本卡讲解范围 · 未调用模型';
-  if(m.review==='fallback')return m.calculation?'程序已核算 · 课程讲解':'讲解未通过审查或暂不可用 · 请对照知识卡';
+  if(m.review==='fallback')return m.calculation?'程序已核算 · 课程讲解':'AI 讲解未采用 · 课程资料';
   const source=m.calculation?(m.calculation.explained?'程序已核算 · DeepSeek 讲解':'程序已核算 · 暂无讲解'):'DeepSeek · 未经程序核算';
   return source+(m.review==='corrected'?' · 已修正并复审':m.review==='passed'?' · 已审查':'');
 }
@@ -115,7 +115,7 @@ function tutorView(c){
     (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
     '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
     prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
-  return '<p class="sub tutor-info" id="tutorInfo">仅讲解本卡及直接关联内容。请写明条件和数值。支持的题型由程序计算、验算并给出精算结论。DeepSeek 分别生成和审查讲解，会收到问题、最近两轮对话、知识卡及适用的计算过程与结论。请核对参数，勿填写个人信息。</p>'+
+  return '<p class="sub tutor-info" id="tutorInfo">仅讲解本卡及直接关联内容。部分跨章问题附课程推导，审查未通过时保留课程资料。请写明条件和数值。支持的题型由程序计算、验算并给出精算结论。DeepSeek 分别生成和审查讲解，会收到问题、最近两轮对话、知识卡及适用的计算过程与结论。请核对参数，勿填写个人信息。</p>'+
     '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
     (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
 }
