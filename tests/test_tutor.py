@@ -58,6 +58,25 @@ class TutorTests(unittest.TestCase):
         self.assertNotIn("第一章", system)
         self.assertNotIn(CARDS["udd"]["idea"], system)
 
+    def test_derivation_and_check_reach_provider_with_selected_card(self):
+        for topic, step in (
+            ("dueann", r"{}_2p_x=p_x p_{x+1}"),
+            ("initial", r"G\ddot a=B+F+Gc"),
+            ("inferq", r"M-V_{k+1}=q(b-V_{k+1})"),
+        ):
+            with self.subTest(topic=topic):
+                self.http.request.reset_mock()
+                question = "请从定义推导并验算。"
+                self.assertEqual(self.call(dict(QUESTION, topic=topic, question=question))[0], 200)
+                self.http.request.assert_called_once()
+                system, user = json.loads(self.http.request.call_args.args[2])["messages"]
+                instructions, raw_card = system["content"].rsplit("当前知识卡如下\n", 1)
+                self.assertIn("逐行核对", instructions)
+                self.assertIn("代回原式", instructions)
+                self.assertIn("只给下一步", instructions)
+                self.assertIn(step, json.loads(raw_card)["proof"])
+                self.assertEqual(user, {"role": "user", "content": question})
+
     def test_status_and_disabled(self):
         self.assertEqual(len(CARDS), 65)
         self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": True}))
