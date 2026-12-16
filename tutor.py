@@ -164,7 +164,7 @@ def calculate(topic, question):
                     back = amount + v*p*back
                 formula = rf"$B\sum_{{k=0}}^{{{n-1}}}v^k{{}}_kp_x$"
                 recursion = r"$R_{n-1}=B$，$R_k=B+vp_{x+k}R_{k+1}$"
-                times = f"时刻 0 至 {n-1}"
+                times = f"时刻 0 至 {n-1}（第 1 至第 {n} 个保单年度初）"
                 conclusion = (rf"首笔在签单时给付，无需折现。末笔在时刻 ${n-1}$ 给付，"
                               rf"须连续生存 {n-1} 年，累计生存概率为 ${exact(alive)}$。")
             total = sum(terms)
@@ -404,9 +404,20 @@ def review_feedback(raw, topic=None):
     return feedback.strip()
 
 
+ANNUITY_TIMING = ("从签单起，时刻从 0 起算，保单年度从 1 起算。第 j 个保单年度初为时刻 j−1，"
+                  "年度末为时刻 j。列出给付日期时用“时刻”标明经过的年数，不能把时刻编号直接当作年度编号。")
+
+
 def prose_feedback(topic, draft):
     # Backstop explicit contradictions even if the auditor omitted the claim.
     text = re.sub(r"[\s$]", "", re.sub(r"“[^”]*”|「[^」]*」", "", draft))
+    if topic in ("dueann", "immediate"):
+        if re.search(r"第[0零〇](?:(?:至|到|[-~～—–])第?(?:\d+|[一二三四五六七八九十]+|n[-−]1))?个?(?:保单)?年", text):
+            return ANNUITY_TIMING
+        for timepoint, year, edge in re.findall(
+                r"时[刻点](\d{1,4})(?:即为|对应|为|是|即|[（(=])第(\d{1,4})个?(?:保单)?年度?(初|末|开始|结束)", text):
+            if int(year) != int(timepoint) + (edge in ("初", "开始")):
+                return ANNUITY_TIMING
     if topic == "timing" and re.search(
             r"(?:被积函数|死亡密度|死亡概率密度)(?:即|就是|等于|化为|为|是)生存(?:函数|概率|率)的导数(?!的负|取负|再取|乘)"
             r"|(?<![-−])f\(t\)=S['′]\(t\)(?=[，。；,.;]|$)", text):
@@ -430,6 +441,9 @@ def tutor_reply(key, turns, calc, topic, card):
         reference = math + "\n教学重点：" + FOCUS[topic]
         context = EXPLAIN + reference + source
     audit = REVIEW + "\n" + reference + source
+    if topic in ("dueann", "immediate"):
+        context = ANNUITY_TIMING + "\n" + context
+        audit += "\n逐笔核对给付时刻与年度编号。" + ANNUITY_TIMING
     if topic in RELATIONS:
         extract, _, rule = RELATIONS[topic]
         context += "\n自检依据（仅在相关时使用，不得泄露提示题答案）：" + rule

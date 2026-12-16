@@ -206,6 +206,27 @@ class TutorTests(unittest.TestCase):
                 self.assertEqual(reply["review"]["status"], "fallback")
                 self.assertNotIn(wrong, reply["answer"])
 
+    def test_annuity_years_start_at_one_even_if_review_passes(self):
+        wrong = "期末付为第 1 至第 8 年末；期初付为第 0 至第 7 年初。"
+        right = "期初付在时刻 0 至 7，即第 1 至第 8 个保单年度初。"
+        q = dict(QUESTION, topic="immediate", question="八年期末付改期初付，列出日期。")
+        self.response.read.side_effect = list(map(upstream, [wrong, PASS, right, PASS]))
+        status, reply = self.call(q)
+        self.assertEqual(status, 200)
+        self.assertEqual(reply["review"]["status"], "corrected")
+        self.assertEqual(reply["answer"], right)
+        calls = [json.loads(c.args[2])["messages"] for c in self.http.request.call_args_list]
+        for messages in calls:
+            self.assertIn(tutor.ANNUITY_TIMING, messages[0]["content"])
+        self.assertIn(tutor.ANNUITY_TIMING, calls[2][-1]["content"])
+        for topic in ("immediate", "dueann"):
+            for text in ("第零个保单年度初", "第 $0$ 到 $n-1$ 年初", "时刻 7 是第 7 年初",
+                         "时点 7 对应第 8 个保单年度末"):
+                self.assertTrue(tutor.prose_feedback(topic, text), text)
+            for text in (right, "时刻 0 是第 1 年初。", "第 0 项是签单给付。", "时刻 7 是第 7 年末。",
+                         "时点 10 对应第 11 个保单年度初。", "“第 0 年初”是错误叫法。"):
+                self.assertFalse(tutor.prose_feedback(topic, text), text)
+
     def test_thiele_excess_is_not_a_claim_about_the_trend(self):
         q = dict(QUESTION, topic="thiele", question=(
             "准备金300元，死亡即付1200元，利息力0.04，死亡力0.02，连续保费率每年8元，求变化率"))
