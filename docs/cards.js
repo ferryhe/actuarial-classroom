@@ -2619,7 +2619,7 @@ const ONTOLOGY = {
       ],
       "unit": "factor",
       "condition": "同一生命、利率和终身保障",
-      "boundary": "年末保险对应期初年金，即付对应连续年金；零利率不除以利率",
+      "boundary": "年末保险对应期初年金，死亡即付对应连续年金；零利率不除以利率",
       "timeline": "同一签单时刻估值",
       "related": [
         "whole",

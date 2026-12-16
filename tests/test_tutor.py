@@ -115,6 +115,10 @@ class TutorTests(unittest.TestCase):
             self.assertTrue(tutor.rule_feedback(CARDS[key], "", bad))
             self.assertFalse(tutor.rule_feedback(CARDS[key], "", good))
 
+    def test_immediate_death_is_part_of_annuity_identity(self):
+        self.assertTrue(tutor.in_scope(CARDS["twin"], "死亡即付应搭配哪类年金？"))
+        self.assertTrue(tutor.outside(CARDS["udd"], "请展开死亡即付保险的推导。"))
+
     def test_bridge_shared_by_writer_reviewer_and_timeout(self):
         q = dict(QUESTION, topic="risk", question="用第12章 Thiele 方程对比风险净额和成本。")
         self.response.read.side_effect = [upstream("未审查的说明"), TimeoutError()]
