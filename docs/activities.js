@@ -26,7 +26,7 @@ function makeLesson(){
  teacher=el('audience').value==='teacher';
  paperSeed=Number(el('paperSeed').value);
  if(!Number.isInteger(paperSeed)||paperSeed<1||paperSeed>99999){out.textContent='请填写 1 至 99999 的整数试卷号。';return}
- let rows=['# '+chapter.title+' · '+(teacher?'教师版':'学生版'),'试卷号 '+paperSeed+'　·　寿险精算课堂 · 数字均为教学示例。'];
+ let rows=['# '+chapter.title+' · '+(teacher?'教师版':'学生版'),'试卷号 '+paperSeed+'　·　'+course.title+'课堂 · 数字均为教学示例。'];
  const n=paperSeed*all.length;
  ids.forEach((id,i)=>{
    const c=card(id),q=question(id,n+all.indexOf(id));

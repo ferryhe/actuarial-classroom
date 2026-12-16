@@ -13,6 +13,7 @@ if sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from backend import Problem, agent
+from backend import subject
 from backend.calculator import calculate, checked_math, display, verified
 from backend.course import FOCUS, PROMPT, bundled_cards, in_scope, load_cards, messages, outside
 from backend.provider import complete
@@ -66,24 +67,37 @@ class Tutor(BaseHTTPRequestHandler):
             if len(raw) != int(lengths[0]):
                 raise ValueError("Short body")
             data = json.loads(raw.decode("utf-8"))
-            turns = messages(data, self.server.cards)
-            return ip, data["topic"], turns
+            course = data.pop("course", "life") if isinstance(data, dict) else "life"
+            if course == "life":
+                cards, rules, prompt = self.server.cards, None, PROMPT
+            elif isinstance(course, str) and course in self.server.subjects:
+                cards, rules = self.server.subjects[course]
+                prompt = subject.PROMPT
+            else:
+                raise Problem(400, "课程不存在，请返回课程目录。")
+            turns = messages(data, cards, prompt)
+            topic = data["topic"]
+            return ip, topic, turns, cards[topic], rules
         except (ValueError, RecursionError):
             raise Problem(400, "请求内容有误，请刷新页面后重试。") from None
 
     def ask(self):
         if not self.server.key or not self.server.cards:
             raise Problem(503, "AI 助教暂未启用，请先使用本地知识卡。")
-        ip, topic, turns = self.parse_ask()
+        ip, topic, turns, card, rules = self.parse_ask()
         try:
-            calc = calculate(topic, turns[-1]["content"], self.server.cards[topic])
+            question = turns[-1]["content"]
+            calc = (calculate(topic, question, card) if rules is None
+                    else subject.calculate(topic, question, card, rules))
         except ArithmeticError:
             raise Problem(422, "计算与验算不一致，未给出结果。请核对题目条件。") from None
         if not self.server.calls.acquire(blocking=False):
             raise Problem(503, "AI 助教繁忙，请稍后重试。")
         try:
             reserve(self.server.database, self.server.key, ip, int(time.time()))
-            return tutor_reply(self.server.key, turns, calc, topic, self.server.cards[topic])
+            if rules is not None:
+                return subject.tutor_reply(self.server.key, turns, calc, topic, card, rules=rules, complete=complete)
+            return tutor_reply(self.server.key, turns, calc, topic, card)
         finally:
             self.server.calls.release()
 
@@ -122,6 +136,8 @@ class Server(ThreadingHTTPServer):
 if __name__ == "__main__":
     with Server(("127.0.0.1", 18743), Tutor) as service:
         service.cards = bundled_cards()
+        root = Path(__file__).resolve().parent
+        service.subjects = subject.load_subjects(root / ("public" if (root / "public").is_dir() else "docs"))
         service.database = Path(os.environ["STATE_DIRECTORY"]) / "quota.sqlite"
         credentials = os.environ.get("CREDENTIALS_DIRECTORY")
         key_file = Path(credentials) / "deepseek" if credentials else None

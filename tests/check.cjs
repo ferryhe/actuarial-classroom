@@ -27,6 +27,10 @@ for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
   }else assert(!/(?:fetch\s*\(|\/ask\b|\/status\b)/i.test(src),m[1]);
   vm.runInContext(src,env,{filename:m[1]})
 }
+if(run('CATALOG.length')>1){
+  assert.equal((element('main').innerHTML.match(/class="chapter-tile/g)||[]).length,run('CATALOG.length'));
+  location.hash='#course/life';run('openRoute()');
+}
 assert.equal((element('main').innerHTML.match(/class="chapter-tile/g)||[]).length,8);
 const bank=run('BANK');
 assert.equal(bank.length,56);

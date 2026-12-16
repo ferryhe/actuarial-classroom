@@ -1,8 +1,8 @@
-# 寿险精算互动课堂
+# 互动课堂
 
 [打开互动课堂](https://classroom.aiactuary.cn/) · [问 DeepSeek](https://classroom.aiactuary.cn/#chat/udd) · [章节题库](https://classroom.aiactuary.cn/#bank/udd) · [学习路线](https://classroom.aiactuary.cn/#path/survival) · [随堂测验](https://classroom.aiactuary.cn/#quiz/udd)
 
-打开本地 [课程目录](docs/index.html)，可学习寿险精算的第 1、4、5、8、9、10、11、12 章。章节沿用讲义编号。65 个知识点均含直觉解释、公式、推导、算例、易错点和练习。点击「全部课程」可返回选课页，目前提供寿险精算一门课。每章单独记录进度，首页可继续上次学习。
+打开本地 [课程目录](docs/index.html)，可学习寿险精算的第 1、4、5、8、9、10、11、12 章。章节沿用讲义编号。65 个知识点均含直觉解释、公式、推导、算例、易错点和练习。点击[全部课程](docs/index.html#courses)切换课程。每门课程、每章单独记录进度。只有寿险精算时，首页直接显示原章节目录。
 
 | 章节 | 学习内容 | 实验入口 |
 |---|---|---|
@@ -90,7 +90,14 @@
 4. 在[开放题库](courses/life/questions.json)中填写题号、知识卡 ID、题型、难度和题干。章节从卡片归属确定。教师参考、错稿、回归测试记录留在仓库外。参数化选择题及自动判分规则见 [questions.js](docs/questions.js)。
 5. 运行 `python -B build_course.py` 合并并校验数据，提交源文件和生成的 `docs/cards.js`。浏览器、离线课堂和助教读取同一份生成数据。脚本只编译人工整理的语义，不会根据课件自行推断定义或证明数学正确性。
 
-目前构建入口使用寿险精算课程。若扩展其他课程，需要同时处理课程注册、单位及概念命名空间和助教范围。
+## 接入新课程
+
+构建器根据 `courses/` 下的课程目录生成 [选课列表](docs/catalog.js)。新增课程后首页显示选课列表。`life` 保留专用计算器、原有浏览器记录、`#study/udd` 等链接和未传 `course` 的请求。其他课程使用 `c/课程ID/index.html#study/卡片ID`，可通过 `#course/课程ID` 进入。卡片、题号与章节编号可以跨课程重复。
+
+1. 先在仓库外完成教材和公式复核、独立验算、教师参考及浏览器验收。新课程 ID 以英文字母开头，仅使用英文字母、数字、下划线和连字符，忽略大小写后仍须唯一。
+2. 将可公开的 `course.json`、`ontology.json`、`chapters/`、`questions.json` 和 `practice.js` 放入 `courses/课程ID/`。`practice.js` 定义 `exercise` 与每章的 `labs`。把本课程的 `solve`、`guard_text` 保存到 `backend/rules_课程ID.py`。不要将原始教材、私有答案、错稿、报告和凭据放入仓库。
+3. 运行下方检查，提交源文件及生成的 `docs/catalog.js` 与 `docs/c/课程ID/`。站点共用样式和交互脚本，每个课程页面只加载自己的卡片、本体和题目。独立课程的 `origin` 配置不参与本站构建。
+4. 新课请求在 `POST /api/classroom/ask` 的 JSON 中带 `course`。助教仅从启动时加载的课程中选择卡片及规则。未知课程或卡片返回 400。模型凭据、并发与每日额度继续由同一服务管理。
 
 ## 助教代码
 
@@ -98,6 +105,7 @@
 
 | 模块 | 职责 |
 |---|---|
+| subject.py | 载入新课程，调用课程专属规则，组织验算、讲解、审查与兜底 |
 | course.py | 校验本体，解析知识卡，限定讲解范围 |
 | calculator.py | 识别数值、精确计算和验算 |
 | review.py | 核对审查结果和文字结论，生成课程推导及兜底 |
@@ -112,6 +120,7 @@
 ~~~sh
 python -B build_course.py --check
 node tests/check.cjs
+node tests/subjects.cjs
 python -B -m unittest discover -s tests
 python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ~~~

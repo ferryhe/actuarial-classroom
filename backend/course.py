@@ -43,7 +43,7 @@ FOCUS = {
 HINT = re.compile(r"提示|不(?:要|给|直接|用给|想看).{0,6}(?:解答|答案|结果|结论)|别给|先不|仅给思路|只给思路|只说下一步|出道题|出题|变式题")
 
 
-def load_cards(path):
+def load_cards(path, course_id="life"):
     """Decode the two JSON constants without executing any JavaScript."""
     source = path.read_text(encoding="utf-8").removeprefix("const CARDS = ").lstrip()
     cards, end = json.JSONDecoder().raw_decode(source)
@@ -57,10 +57,13 @@ def load_cards(path):
     registry, tail = json.JSONDecoder().raw_decode(rest)
     if not rest[tail:].lstrip().startswith(";"):
         raise ValueError("Unexpected ontology format")
-    return parse_cards(cards, registry)
+    return parse_cards(cards, registry, course_id)
 
 
-def parse_cards(cards, registry):
+def parse_cards(cards, registry, course_id="life"):
+    if registry["course"] != course_id:
+        raise ValueError("Unexpected course ID")
+    life = course_id == "life"
     units, variables, concepts = registry["units"], registry["variables"], registry["concepts"]
     by_id = {c["id"]: c for c in cards}
     if registry["version"] != 1 or len(by_id) != len(cards) or by_id.keys() != concepts.keys():
@@ -82,6 +85,14 @@ def parse_cards(cards, registry):
         for field in ("english", "condition", "boundary", "timeline"):
             card[field] = info[field]
         rule = info.get("calculator")
+        if not life:
+            card["_course"] = registry["title"]
+            if rule:
+                if type(rule["places"]) is not int or not 0 <= rule["places"] <= 10:
+                    raise ValueError(f"Invalid precision: {key}")
+                card["calculator"] = {**rule, "unit": units[rule["unit"]]}
+            result[key] = card
+            continue
         if bool(rule) != (key in FOCUS):
             raise ValueError(f"Calculator mismatch: {key}")
         if rule:
@@ -92,10 +103,10 @@ def parse_cards(cards, registry):
             card["calculator"] = {**rule, "unit": "" if rule["unit"] == "prob" else units[rule["unit"]]}
         result[key] = card
 
-    offsets = registry["paymentOffsets"]
-    if offsets != {"期初": 0, "期末": 1}:
+    offsets = registry["paymentOffsets"] if life else None
+    if life and offsets != {"期初": 0, "期末": 1}:
         raise ValueError("Invalid payment offsets")
-    quantities = {name: units[variables[k]["unit"]] for name, k in registry["quantities"].items()}
+    quantities = {name: units[variables[k]["unit"]] for name, k in registry["quantities"].items()} if life else None
     for key, card in result.items():
         card["_offsets"] = offsets
         card["_units"] = quantities
@@ -135,8 +146,16 @@ FOLLOW_UP = re.compile(
 
 
 def chapters(text):
-    return {int(n) if n.isdigit() else DIGITS.index(n) if n in DIGITS else
-            {"十一": 11, "十二": 12}.get(n, -1) for n in CHAPTER.findall(text)}
+    def value(n):
+        if n.isdigit():
+            return int(n)
+        if n in DIGITS:
+            return DIGITS.index(n)
+        left, sep, right = n.partition("十")
+        if sep and left in DIGITS and right in DIGITS and len(left) <= 1 and len(right) <= 1:
+            return (DIGITS.index(left) if left else 1)*10 + (DIGITS.index(right) if right else 0)
+        return -1
+    return {value(n) for n in CHAPTER.findall(text)}
 
 
 def mentions(card, text):
@@ -153,13 +172,15 @@ def references(card, question):
 
 def lesson(card, question):
     content = {k: v for k, v in card.items() if not k.startswith("_")}
+    if "_course" in card:
+        content["课程"] = card["_course"]
     content["关联依据"] = references(card, question)
     return json.dumps(content, ensure_ascii=False, separators=(",", ":"))
 
 
-def outside(card, text, question=None):
+def outside(card, text, question=None, blocked=OUTSIDE):
     allowed = {card["chapter"], *(c["chapter"] for c in card["_links"])}
-    if OUTSIDE.search(text) or chapters(text) - allowed:
+    if blocked.search(text) or chapters(text) - allowed:
         return True
     folded = text.casefold()
     other = [term for term in card["_other"] if term in folded]
@@ -185,7 +206,7 @@ def in_scope(card, question):
         or re.fullmatch(r"[\d\s.,，=+\-*/%％^(){}\\_a-zA-Z?？]+", question) and re.search(r"[\d=]", question))
 
 
-def messages(data, cards):
+def messages(data, cards, prompt=PROMPT):
     invalid = Problem(400, "请选择本章知识卡，输入 1 至 500 个字。对话异常时请清空后重试。")
     if not isinstance(data, dict) or data.keys() - {"topic", "question", "history"}:
         raise invalid
@@ -194,7 +215,7 @@ def messages(data, cards):
             not isinstance(question, str) or not question.strip() or len(question) > 500 or
             not isinstance(history, list) or len(history) not in (0, 2, 4)):
         raise invalid
-    result = [{"role": "system", "content": PROMPT + lesson(cards[topic], question)}]
+    result = [{"role": "system", "content": prompt + lesson(cards[topic], question)}]
     for index, turn in enumerate(history):
         role = ("user", "assistant")[index % 2]
         if not isinstance(turn, dict) or set(turn) != {"role", "content"} or turn["role"] != role:

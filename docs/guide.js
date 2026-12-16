@@ -21,7 +21,7 @@ function chatView() {
   });
   const initial=mode==='tutor'?'想从哪里开始？你可以输入一个概念，或选择下方的学习方式。':c.ask;
   const controls=['概念与公式','看推导','给个例子','常见错误','考考我','看参考答案'];
-  if(['udd','cfm','balducci'].includes(c.id)) controls.unshift('比较三种假设');
+  if(lifeCourse&&['udd','cfm','balducci'].includes(c.id)) controls.unshift('比较三种假设');
   return heading+
     '<p class="sub" style="margin:12px 0">本地导学根据关键词查找本章的知识卡。自由回答可与参考思路对照，系统只给选择题打分。</p>'+
     '<div class="chat stack" id="thread" role="log">'+
@@ -44,7 +44,7 @@ function submitQuestion(value){
   if(mode==='deepseek')return;
   const q=value.trim();
   if(!q)return;
-  const compare=card('udd')&&/三种|分数年龄比较/.test(q);
+  const compare=lifeCourse&&card('udd')&&/三种|分数年龄比较/.test(q);
   const key=/^(概念与公式|看推导|给个例子|常见错误|考考我|看参考答案)$/;
   const response=guided&&!key.test(q)&&!compare;
   const hits=response||key.test(q)?[]:rank(q);
@@ -64,7 +64,7 @@ function submitQuestion(value){
   else if(/例子|举例|算例|例题/.test(q))body=c.example;
   else if(/为什么|证明|推导|怎么来/.test(q))body=c.proof;
   else if(terms.length||/公式|定义|概念/.test(q))body=c.title+'\n'+c.idea+'\n$$'+c.formula+'$$';
-  else {body='暂时匹配不到本章知识点。试试「'+short[0]+'」「'+short[1]+'」，或用下方按钮继续学习当前概念。';ids=[]}
+  else {body='暂时匹配不到本章知识点。试试「'+short[0]+'」，或用下方按钮继续学习当前概念。';ids=[]}
   chatLog.push({role:'user',text:q},{role:'assistant',text:body,ids:ids.length?ids:null,label:'知识卡'});
   chatLog=chatLog.slice(-24);
   render('chat',false);
@@ -115,7 +115,7 @@ function tutorView(c){
     (chatLog.length?'继续追问…':'输入问题或解题思路，最多 500 字')+'"></textarea>'+
     '<button class="btn primary">发送提问 ↑</button></form><div class="actions">'+
     prompts.map(t=>btn(t,'draftQuestion(this.textContent)','chip')).join('')+'</div>';
-  return '<p class="sub tutor-info" id="tutorInfo">仅讲解本卡及直接关联内容。部分跨章问题附课程推导，审查未通过时保留课程资料。请写明条件和数值。支持的题型由程序计算、验算并给出精算结论。DeepSeek 分别生成和审查讲解，会收到问题、最近两轮对话、知识卡及适用的计算过程与结论。请核对参数，勿填写个人信息。</p>'+
+  return '<p class="sub tutor-info" id="tutorInfo">仅讲解本卡及直接关联内容。部分跨章问题附课程推导，审查未通过时保留课程资料。请写明条件和数值。支持的题型由程序计算、验算并给出'+(lifeCourse?'精算':'课程')+'结论。DeepSeek 分别生成和审查讲解，会收到问题、最近两轮对话、知识卡及适用的计算过程与结论。请核对参数，勿填写个人信息。</p>'+
     '<div class="chat stack tutor-thread" id="thread" role="log">'+(entries||intro)+
     (q?'<div class="bubble user">'+esc(q)+'</div>':'')+busy+'</div>'+error+controls;
 }
@@ -149,7 +149,7 @@ async function requestTutor(question=''){
     }));
     options.method='POST';
     options.headers={'Content-Type':'application/json'};
-    options.body=JSON.stringify({topic,question,history});
+    options.body=JSON.stringify({topic,question,history,...(lifeCourse?{}:{course:courses[0].id})});
   }
   render('chat',false);
   try{
