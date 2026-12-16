@@ -77,6 +77,20 @@ class TutorTests(unittest.TestCase):
                 self.assertIn(step, json.loads(raw_card)["proof"])
                 self.assertEqual(user, {"role": "user", "content": question})
 
+    def test_card_checks_preserve_timing_and_units(self):
+        for topic, field, facts in (
+            ("annualpremium", "proof", (r"\frac{q}{i+q}", r"\frac{1+i}{i+q}", "P(1+i)=Sq")),
+            ("dueann", "proof", (r"1+vp_x\ddot a_{x+1:n-1}",)),
+            ("hatten", "proof", ("组间方差", r"q\cdot0+pv^2W_{h+1}")),
+            ("inferq", "proof", ("年初缴费前", "年末赔付前")),
+            ("thiele", "pitfall", ("单位为元，", "年⁻¹", "元/年")),
+        ):
+            with self.subTest(topic=topic):
+                prompt = tutor.messages(dict(QUESTION, topic=topic), CARDS)[0]["content"]
+                card = json.loads(prompt.removeprefix(tutor.PROMPT))
+                for fact in facts:
+                    self.assertIn(fact, card[field])
+
     def test_status_and_disabled(self):
         self.assertEqual(len(CARDS), 65)
         self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": True}))
