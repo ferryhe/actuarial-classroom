@@ -27,6 +27,63 @@ for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
   }else assert(!/(?:fetch\s*\(|\/ask\b|\/status\b)/i.test(src),m[1]);
   vm.runInContext(src,env,{filename:m[1]})
 }
+assert.equal((element('main').innerHTML.match(/class="chapter-tile/g)||[]).length,8);
+const storage=new Map();
+env.localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)};
+const navigateTo=hash=>{location.hash=hash;run('openRoute()')};
+navigateTo('#courses');
+assert(element('main').innerHTML.includes('寿险精算'));
+const chapters=run('courses[0].chapters');
+assert.equal(new Set(run('CARDS.map(c=>c.id)')).size,65);
+for(const ch of chapters.slice(1)){
+  const ids=ch.cards.map(c=>c.id);
+  navigateTo('#study/'+ids[0]);
+  assert.equal(run('state.attempts.length'),0);
+  assert(element('main').innerHTML.includes('id="inputLab"'));
+  const [,,,min,max]=run('labs[chapter.number]');
+  for(let x=min;x<=max;x++)assert(!/NaN|Infinity/.test(run('readings('+x+')')));
+  assert.equal(ch.stages.at(-1)[0],ids.length);
+  for(const [i,c] of ch.cards.entries()){
+    assert(c.needs.every(id=>ids.slice(0,i).includes(id)));
+    run("choose('"+c.id+"')");
+    assert(!element('main').innerHTML.includes('katex-error'),c.id);
+    run("render('path')");
+    assert.equal((element('main').innerHTML.match(/class="route-node /g)||[]).length,ids.length);
+    const variants=new Set();
+    for(let k=0;k<1000;k++){
+      const q=env.question(c.id,k);
+      assert.equal(new Set(q.options).size,4);
+      assert(q.options.every(x=>Number.isFinite(Number(x))));
+      assert(q.explain.endsWith('得到 '+q.options[q.correct]+'。'));
+      assert.equal(JSON.stringify(q),JSON.stringify(env.question(c.id,k)));
+      variants.add(q.prompt);
+    }
+    assert(variants.size>1);
+  }
+  run("render('chat');submitQuestion('比较三种假设');submitQuestion('看推导')");
+  assert(run("chatLog.at(-1).ids.every(x=>all.includes(x))"));
+  run("render('lesson');setSelection('all')");
+  element('paperSeed').value=2026;
+  element('audience').value='student';
+  run('makeLesson()');
+  const exercise=()=>run("handout.split('\\n').filter(x=>/^(\\*\\*练习|[ABCD]\\.)/.test(x)).join()");
+  const questions=exercise();
+  assert(!run('handout').includes('**答案 '));
+  element('audience').value='teacher';
+  run('makeLesson()');
+  assert.equal(exercise(),questions);
+  assert.equal(run("handout.split('**答案 ').length"),ids.length+1);
+  assert(!element('output').innerHTML.includes('katex-error'),ch.title);
+  run('start(all);answer(exam.correct)');
+  navigateTo('#course/life');
+  assert(element('main').innerHTML.includes('独立答对 1 / '+ids.length));
+  navigateTo('#study/'+ids[0]);
+  assert.equal(run('state.attempts.length'),1);
+  assert.equal(run('exam'),null);
+}
+console.log('Passed: 7 added chapters, 51,000 quiz cases, labs, routes, progress and paired handouts.');
+element('audience').value='student';
+navigateTo('#study/udd');
 const ids=run('all');
 assert.equal(ids.length,14);
 const seen=new Set();

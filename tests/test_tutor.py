@@ -52,8 +52,14 @@ class TutorTests(unittest.TestCase):
         self.assertNotIn(FAKE_KEY.encode(), content)
         return int(head.split()[1]), json.loads(content)
 
+    def test_selected_chapter(self):
+        system = tutor.messages({**QUESTION, "topic": "thiele"}, CARDS)[0]["content"]
+        self.assertIn("Thiele", system)
+        self.assertNotIn("第一章", system)
+        self.assertNotIn(CARDS["udd"]["idea"], system)
+
     def test_status_and_disabled(self):
-        self.assertEqual(len(CARDS), 14)
+        self.assertEqual(len(CARDS), 65)
         self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": True}))
         self.server.key = ""
         self.assertEqual(self.call(method="GET", path="/api/classroom/status"), (200, {"enabled": False}))

@@ -27,7 +27,7 @@ function chatView() {
     '<div class="chat stack" id="thread" role="log">'+
     (entries.join('')||'<div class="bubble">'+fmt(initial)+'</div>')+'</div>'+
     '<form class="composer" id="guideForm"><input type="text" id="ask" aria-label="输入概念或你的解释" placeholder="'+
-    (guided?'用自己的话说说看…':'试试输入「死亡力」或「m_x」')+'" required autocomplete="off" maxlength="500">'+
+    (guided?'用自己的话说说看…':'试试输入「'+short[0]+'」')+'" required autocomplete="off" maxlength="500">'+
     '<button class="btn primary">发送 ↑</button></form><div class="actions">'+
     controls.map(t=>btn(t,"submitQuestion('"+t+"')",'chip')).join('')+
     btn('练一道题','start([topic])','chip')+'</div>';
@@ -44,7 +44,7 @@ function submitQuestion(value){
   if(mode==='deepseek')return;
   const q=value.trim();
   if(!q)return;
-  const compare=/三种|分数年龄比较/.test(q);
+  const compare=card('udd')&&/三种|分数年龄比较/.test(q);
   const key=/^(概念与公式|看推导|给个例子|常见错误|考考我|看参考答案)$/;
   const response=guided&&!key.test(q)&&!compare;
   const hits=response||key.test(q)?[]:rank(q);
@@ -64,7 +64,7 @@ function submitQuestion(value){
   else if(/例子|举例|算例|例题/.test(q))body=c.example;
   else if(/为什么|证明|推导|怎么来/.test(q))body=c.proof;
   else if(terms.length||/公式|定义|概念/.test(q))body=c.title+'\n'+c.idea+'\n$$'+c.formula+'$$';
-  else {body='暂时匹配不到本章知识点。试试「生存函数」「延期死亡概率」「中心死亡率」，或用下方按钮继续学习当前概念。';ids=[]}
+  else {body='暂时匹配不到本章知识点。试试「'+short[0]+'」「'+short[1]+'」，或用下方按钮继续学习当前概念。';ids=[]}
   chatLog.push({role:'user',text:q},{role:'assistant',text:body,ids:ids.length?ids:null,label:'知识卡'});
   chatLog=chatLog.slice(-24);
   render('chat',false);
@@ -177,15 +177,5 @@ document.addEventListener('submit',event=>{
   }
 });
 
-// Hash links make each concept shareable, including on a project subpath.
-function openRoute(){
-  const [tabName,id]=location.hash.slice(1).split('/');
-  const view=Object.prototype.hasOwnProperty.call(names,tabName)?tabName:'study';
-  if(card(id)&&active!==id){
-    active=id;topic=id;state.last=id;save();
-    chatLog=[];mode='tutor';guided=false;selected=new Set([id]);handout='';
-  }
-  render(view)
-}
 window.addEventListener('hashchange',openRoute);
 openRoute();

@@ -1,10 +1,7 @@
 function pathView(c) {
-  const stages = [
-    ['描述寿命', '从出生起算，怎样描述寿命分布？', ['survival', 'force', 'moments', 'laws']],
-    ['计算余寿', '已活到某个年龄，余下的人生如何计量？', ['conditional', 'deferred', 'expectation']],
-    ['读懂生命表', '如何从一群人的生存经历算出死亡率？', ['cohort', 'table', 'rate']],
-    ['应用模型', '遇到非整数年龄或核保选择，怎样估算生存概率？', ['udd', 'cfm', 'balducci', 'select']]
-  ];
+  const stages = chapter.stages.map(([end, name, objective], i) => [
+    name, objective, all.slice(i ? chapter.stages[i-1][0] : 0, end)
+  ]);
   const status = new Map(all.map(id => [id, record(id)]));
   const passed = id => status.get(id).streak > 0;
   const title = id => esc(short[all.indexOf(id)]);
@@ -52,7 +49,7 @@ function pathView(c) {
       <div class="route-nodes">${ids.map(node).join('')}</div>
     </section>`;
   }
-  return `<div class="topline"><span class="over">单生命生存模型</span><span class="sub">独立答对 ${count} / ${all.length} 个知识点</span></div>
+  return `<div class="topline"><span class="over">${chapter.title}</span><span class="sub">独立答对 ${count} / ${all.length} 个知识点</span></div>
     <h1>学习路线</h1>
     <div class="route-focus">
       <div><div class="route-title">${btn(esc(c.title) + ' ↗', open(c.id), 'route-open')}</div>

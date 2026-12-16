@@ -2,7 +2,18 @@
 
 [打开互动课堂](https://classroom.aiactuary.cn/) · [问 DeepSeek](https://classroom.aiactuary.cn/#chat/udd) · [学习路线](https://classroom.aiactuary.cn/#path/survival) · [随堂测验](https://classroom.aiactuary.cn/#quiz/udd)
 
-第一章围绕单生命生存模型展开。14 个知识点分为四组，每张知识卡都有直觉解释、公式、推导、例题和可以自己回答的问题。
+打开本地 [课程目录](docs/index.html)，可学习寿险精算的第 1、4、5、8、9、10、11、12 章。章节沿用讲义编号。65 个知识点均含直觉解释、公式、推导、算例、易错点和练习。点击「全部课程」可返回选课页，目前提供寿险精算一门课。每章单独记录进度，首页可继续上次学习。
+
+| 章节 | 学习内容 | 实验入口 |
+|---|---|---|
+| 1 | 单生命生存模型 | [比较三种分数年龄假设](docs/index.html#study/udd) |
+| 4 | 死亡保险的精算现值 | [死亡与满期给付](docs/index.html#study/present) |
+| 5 | 生存年金的精算现值 | [期初与期末年金](docs/index.html#study/stream) |
+| 8 | 净保费理论 | [缴费期与年净保费](docs/index.html#study/balance) |
+| 9 | 费用负荷保费 | [佣金率与毛保费](docs/index.html#study/gross) |
+| 10 | 完全离散险种的净准备金 | [死亡率与年末分摊](docs/index.html#study/future) |
+| 11 | 一些完全离散险种的净准备金 | [保费差法](docs/index.html#study/policy) |
+| 12 | 完全连续险种的净准备金 | [准备金瞬时变化率](docs/index.html#study/contloss) |
 
 ## 先做一个小实验
 
@@ -31,6 +42,6 @@ python -B -m unittest discover -s tests
 python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ~~~
 
-打开 [本地预览](http://127.0.0.1:8080/)。知识卡与先修关系在 [cards.js](docs/cards.js)，题型在 [questions.js](docs/questions.js)，路线分组在 [path.js](docs/path.js)。添加主题时同步修改简短标题和测试。请检查暂存的文件，避免提交未获准公开的课件、学生记录或本机配置。
+打开 [本地预览](http://127.0.0.1:8080/)。课程、章节、知识卡、先修关系和路线分组在 [cards.js](docs/cards.js)。路线的每一组以本组最后一个知识点的序号结尾。题型在 [questions.js](docs/questions.js)。添加新课程时在 courses 数组登记课程与章节，给新卡指定 course 和 chapter，并使用全局唯一的知识点 ID。原有链接仍按工具名和知识点 ID 定位。请检查暂存的文件，避免提交未获准公开的课件、学生记录或本机配置。
 
 数学排版使用 [KaTeX](https://github.com/KaTeX/KaTeX) 0.16.44，附[许可文本](docs/vendor/LICENSE)。
