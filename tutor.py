@@ -218,13 +218,14 @@ def calculate(topic, question):
             mean = v*(q*b+p*V)
             second = v*v*(q*b*b+p*(W+V*V))
             return verified(between+within, between+within, second-mean*mean,
-                rf"$v={exact(v)}$，$q={exact(q)}$，$p={exact(p)}$。年末给付 $b={exact(b)}$，生存准备金 $V={exact(V)}$ 元，"
+                "死亡可发生在年内任一时刻，保险金在死亡年度末给付。若生存至年末，则计入届时的未来损失。" "\n"
+                rf"$v={exact(v)}$，$q={exact(q)}$，$p={exact(p)}$。保险金 $b={exact(b)}$ 元，生存准备金 $V={exact(V)}$ 元，"
                 rf"生存组未来方差 $W={exact(W)}$ 元²。" "\n"
                 r"令 $D$ 表示本年是否死亡。全方差公式给出" "\n"
                 r"$\mathrm{Var}(L)=\mathrm{Var}(E[L\mid D])+E[\mathrm{Var}(L\mid D)]$。" "\n"
                 rf"组间方差 $v^2qp(b-V)^2={exact(between)}$ 元²。" "\n"
                 rf"组内方差期望 $v^2pW={exact(within)}$ 元²。",
-                rf"固定保费不影响方差。折现给付的二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。", "元²")
+                rf"年初固定保费不影响方差。将死亡给付或生存时的未来损失折回年初，二阶矩减均值平方为 ${exact(second)}-{exact(mean)}^2={exact(second-mean*mean)}$ 元²。", "元²")
 
         if topic == "inferq":
             require("死亡" in s and "年末" in s and not re.search("(?<!无)生存给付|红利|退保|即付", s))
@@ -288,14 +289,19 @@ EXPLAIN = """你是寿险精算助教。服务器已用题给参数完成精确�
 """
 
 
-def checked_reply(key, turns, calc):
+def checked_reply(key, turns, calc, topic):
     context = EXPLAIN + calc["steps"] + "\n" + calc["check"]
+    if topic == "hatten":
+        context += "\n解释为何按年末折现，明确区分年内死亡和年末给付，不能把死亡时点固定在年末。"
     try:
         explanation = complete(key, [{"role": "system", "content": context}, *turns[1:]])
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         explanation = ""
     # Keep model arithmetic, including attempted corrections, out of the checked answer.
     sentences = re.split(r"(?<=[。！？])|\n", explanation)
+    if topic == "hatten":
+        wrong_timing = r"死亡(?:事件)?(?:均|都|只)?发生[在于](?:本|当|该)?年(?:度)?末|死亡时点(?:固定在|为|是)年末"
+        sentences = [line for line in sentences if not re.search(wrong_timing, line)]
     prose = "".join(line.strip() for line in sentences
                     if not re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过", line))
     answer = (f"**程序计算**　{calc['result']} {calc['unit']}\n{calc['steps']}"
@@ -439,7 +445,7 @@ class Tutor(BaseHTTPRequestHandler):
         try:
             reserve(self.server.database, self.server.key, ip, int(time.time()))
             if calc:
-                return checked_reply(self.server.key, turns, calc)
+                return checked_reply(self.server.key, turns, calc, topic)
             return {"answer": complete(self.server.key, turns)}
         finally:
             self.server.calls.release()

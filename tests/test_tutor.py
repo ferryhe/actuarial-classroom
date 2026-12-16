@@ -82,6 +82,7 @@ class TutorTests(unittest.TestCase):
             ("annualpremium", "proof", (r"\frac{q}{i+q}", r"\frac{1+i}{i+q}", "P(1+i)=Sq")),
             ("dueann", "proof", (r"1+vp_x\ddot a_{x+1:n-1}",)),
             ("hatten", "proof", ("组间方差", r"q\cdot0+pv^2W_{h+1}")),
+            ("hatten", "pitfall", ("年内任一时刻", "给付时点")),
             ("inferq", "proof", ("年初缴费前", "年末赔付前")),
             ("thiele", "pitfall", ("单位为元，", "年⁻¹", "元/年")),
         ):
@@ -116,6 +117,23 @@ class TutorTests(unittest.TestCase):
         self.assertIn("给付时点折现", response["answer"])
         self.assertIn("程序验算", response["answer"])
         self.assertNotIn("252.70", response["answer"])
+
+    def test_hatten_distinguishes_death_from_payment(self):
+        q = dict(QUESTION, topic="hatten", question=(
+            "折现因子0.95，死亡概率0.2，死亡年末给付1000元，年末准备金200元，条件方差2500元²"))
+        self.response.read.return_value = json.dumps({"choices": [{"message": {
+            "content": "由于死亡发生在年末，两部分都要折现。死亡给付在年末支付，生存组仍有未来风险。"
+        }}]}).encode()
+        status, response = self.call(q)
+        self.assertEqual(status, 200)
+        system = json.loads(self.http.request.call_args.args[2])["messages"][0]["content"]
+        self.assertIn("区分年内死亡和年末给付", system)
+        self.assertEqual(response["calculation"]["result"], "94221.00")
+        self.assertIn("死亡可发生在年内任一时刻", response["answer"])
+        self.assertIn("死亡年度末给付", response["answer"])
+        self.assertIn("生存时的未来损失折回年初", response["answer"])
+        self.assertNotIn("死亡发生在年末", response["answer"])
+        self.assertIn("死亡给付在年末支付，生存组仍有未来风险", response["answer"])
 
     def test_failed_check_never_calls_model(self):
         with patch.object(tutor, "calculate", side_effect=ArithmeticError):
