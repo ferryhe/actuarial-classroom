@@ -16,6 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: reading_test
+          POSTGRES_PASSWORD: classroom_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reading_test"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      READING_TEST_DSN: postgresql://postgres:classroom_ci@127.0.0.1:5432/reading_test
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -23,13 +36,16 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked --no-dev
       - run: uv run --locked --no-dev python -B build_course.py --check
+      - name: Load synthetic reading documents
+        run: docker exec -i ${{ job.services.postgres.id }} psql -X -v ON_ERROR_STOP=1 -U postgres -d reading_test < tests/reading.sql
       - run: uv run --locked --no-dev python -B -m unittest discover -s tests
       - name: Check isolated tutor startup
         run: |
-          STATE_DIRECTORY="$RUNNER_TEMP" .venv/bin/python -I -B tutor.py &
+          READING_DSN="$READING_TEST_DSN" STATE_DIRECTORY="$RUNNER_TEMP" .venv/bin/python -I -B tutor.py &
           pid=$!
           trap 'kill "$pid"' EXIT
           curl -fs --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18743/api/classroom/status
+          curl -fsS http://127.0.0.1:18743/api/classroom/reading | jq -e '[.documents[].id] == [7, 9] and .enabled == false'
       - name: Ruff
         if: matrix.python == '3.14'
         run: |

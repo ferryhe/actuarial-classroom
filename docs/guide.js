@@ -192,5 +192,261 @@ document.addEventListener('submit',event=>{
   }
 });
 
+
+const readingEndpoint='/api/classroom/reading';
+let reading;
+function stopReading(){
+  reading?.request?.abort();
+  reading=null;
+}
+function readingLink(url,label){
+  try{
+    const source=new URL(url);
+    if(!['https:','http:'].includes(source.protocol)||source.username||source.password)return '';
+    return '<a class="ref" href="'+esc(source.href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
+  }catch{return ''}
+}
+function readingView(){
+  stopReading();
+  reading={documents:[], selected:new Set(), history:[], page:0, sort:'course', open:false, enabled:false};
+  const chapters=course.chapters.map(ch=>'<option value="'+ch.number+'" '+(ch===chapter?'selected':'')+'>第 '+ch.number+' 章 · '+esc(ch.title)+'</option>');
+  return `<section id="readingRoom">
+  <div class="reading-layout">
+    <div class="reading-library">
+      <div class="topline"><div><span class="over">寿险精算</span><h1>课后阅读室</h1></div>
+        <button type="button" class="btn" id="readingToggle" aria-controls="readingChat" aria-expanded="false">打开 AI 对话</button></div>
+      <div class="bank-filter">
+      <input type="search" id="readingSearch" aria-label="搜索资料" placeholder="搜索标题、摘要或关键词">
+      <select id="readingChapter" aria-label="筛选章节"><option value="">全部章节</option>${chapters.join('')}</select>
+      <select id="readingSource" aria-label="筛选来源"><option value="">全部来源</option></select>
+      <select id="readingCategory" aria-label="筛选分类"><option value="">全部分类</option></select>
+      <select id="readingSort" aria-label="排序"><option value="course">按章节与阅读顺序</option><option value="title">按标题排序</option><option value="latest">资料日期由近到远</option></select>
+    </div>
+    <div id="readingStatus" class="reading-status sub" role="status">正在加载资料…</div>
+    <div id="readingRows"></div><div id="readingPager" class="topline"></div></div>
+    <section id="readingChat" class="panel reading-chat" aria-labelledby="readingChatTitle" hidden>
+      <div class="topline"><h2 id="readingChatTitle">AI 阅读助手</h2><button class="btn" type="button" id="readingClose">关闭</button></div>
+      <details class="reading-privacy sub"><summary>DeepSeek 使用说明</summary><p>检索到的片段、问题和最近两轮对话会发送给 DeepSeek，请勿填写个人信息。</p></details>
+      <div class="reading-mode sub"><strong>寿险精算知识库</strong><span>Agentic 自动检索 · 专家模式</span></div>
+      <div id="readingScope" class="reading-scope sub"></div>
+      <div id="readingThread" role="log" aria-label="阅读对话"></div>
+      <div class="sub" id="readingNotice" role="status"></div>
+      <form id="readingForm" class="composer">
+        <textarea id="readingQuestion" required rows="2" maxlength="500" aria-label="阅读问题" placeholder="向寿险精算知识库提问"></textarea>
+        <button type="submit" class="btn primary" id="readingSend">发送</button>
+      </form>
+    </section>
+  </div></section>`;
+}
+function readingFiltered(documents,query,chapterNumber,source,category,sort){
+  const needle=query.trim().toLowerCase();
+  const matches=documents.filter(d=>(!chapterNumber||d.chapters.includes(Number(chapterNumber)))&&
+    (!source||d.source===source)&&(!category||d.tags.includes(category))&&
+    (!needle||[d.title,d.english,d.summary,d.source,d.guide,...d.keywords,...d.concepts].join(' ').toLowerCase().includes(needle)));
+  if(sort==='title')matches.sort((a,b)=>a.title.localeCompare(b.title,'zh'));
+  else if(sort==='latest')matches.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  else {
+    const levels=['首读','直连','拓展'];
+    const byId=new Map(documents.map(d=>[d.id,d]));
+    const level=d=>Math.max(0,levels.indexOf(d.level)+1)||4;
+    const group=d=>byId.get(d.group)||d;
+    matches.sort((a,b)=>a.chapter-b.chapter||level(group(a))-level(group(b))||
+      group(a).id-group(b).id||Number(!!a.answer)-Number(!!b.answer)||a.id-b.id);
+  }
+  return matches;
+}
+const readingCategories={Life:'寿险',Pricing:'定价',Reserving:'准备金',Exam:'考试', 'Education / Events':'教育与活动',
+  'Data & Analytics':'数据分析','Mortality & Longevity':'死亡率与长寿','Risk & Capital':'风险与资本',
+  'Regulation & Standards':'监管与准则','Investment / ALM':'投资与资产负债管理'};
+function readingRows(){
+  const items=readingFiltered(reading.documents,el('readingSearch').value,el('readingChapter').value,
+    el('readingSource').value,el('readingCategory').value,el('readingSort').value);
+  const size=10, start=reading.page*size;
+  el('readingStatus').textContent=items.length+' 份资料 · 已选 '+reading.selected.size+'/3';
+  el('readingRows').innerHTML=items.length?`<div class="reading-list">
+    <div class="reading-row reading-heading"><span></span><span>资料</span><span>来源</span><span>资料日期</span><span>操作</span></div>
+    ${items.slice(start,start+size).map(d=>`<article class="reading-row">
+      <input type="checkbox" aria-label="选择 ${esc(d.title)}" data-reading-id="${d.id}" ${reading.selected.has(d.id)?'checked':''}>
+      <div class="reading-description">
+        <details><summary>${esc(d.title)}</summary>
+        ${d.english?`<p class="sub">${esc(d.english)}</p>`:''}
+        ${d.position?`<p class="sub">阅读位置　${esc(d.position)}</p>`:''}
+        ${d.guide?`<p>${esc(d.guide)}</p>`:''}</details>
+        <div class="reading-tags">${d.chapters.map(n=>'<span>第 '+n+' 章</span>').join('')}
+        <span>${esc(readingCategories[d.category]||d.category)}</span><span>${esc(d.kind)}${d.answer?' · 解答':''}</span></div>
+        ${d.keywords.length?`<p class="sub reading-keywords"><b>关键词</b>　${esc(d.keywords.join('、'))}</p>`:''}
+        <p class="sub reading-summary">${esc(d.summary)}</p>
+      </div>
+      <span class="sub reading-source">${esc(d.source)}</span>
+      <span class="sub reading-date">${esc(d.date||'未标注')}</span>
+      <div class="reading-actions">
+        ${readingLink(d.url,'原文 ↗')}
+        <button type="button" class="btn reading-explain" data-reading-explain="${d.id}" ${reading.enabled?'':'disabled'}>AI 解释</button>
+      </div>
+    </article>`).join('')}</div>`:'<p class="note">没有匹配的资料，可调整筛选条件。</p>';
+  el('readingPager').innerHTML=items.length>size?`<button type="button" class="btn" id="readingPrev" ${start?'':'disabled'}>上一页</button>
+    <span class="sub">${start+1}–${Math.min(start+size,items.length)} / ${items.length}</span>
+    <button type="button" class="btn" id="readingNext" ${start+size<items.length?'':'disabled'}>下一页</button>`:'';
+}
+const readingMethods={titles:'标题',summaries:'摘要',sections:'章节',relations:'关系',
+  formulas:'公式',tables:'表格',calculation_terms:'计算术语'};
+function readingTrace(meta){
+  if(!Array.isArray(meta?.tool_trace))return '';
+  const names={search_titles:'标题',search_summaries:'摘要',search_sections:'章节',
+    trace_relations:'关系',search_formula_cards:'公式',search_structured_tables:'表格',search_calculation_terms:'计算术语'};
+  const steps=meta.tool_trace;
+  const notice=meta.synthesis_source==='deterministic_fallback'?'<p class="sub">仅显示检索证据，未生成专家解读。</p>':'';
+  return notice+'<details class="reading-trace sub"><summary>检索记录 · '+steps.length+' 项工具 · '+
+    Number(meta.evidence_count)+' 条证据</summary><div>'+steps.map(step=>
+      '<span>'+esc(names[step.tool_name]||step.tool_name)+' '+(step.status==='ok'?Number(step.result_count):'失败')+'</span>'
+    ).join('')+'</div></details>';
+}
+function readingIndicator(ref){
+  if(!ref.retrieval_method)return '';
+  return '<div class="sub">'+esc(readingMethods[ref.retrieval_method]||'资料')+'检索'+
+    (Number.isFinite(ref.keyword_relevance_100)?' · 关键词相关度 '+Math.round(ref.keyword_relevance_100)+'%':'')+'</div>';
+}
+function readingPanel(){
+  const ready=reading.enabled&&!reading.request;
+  el('readingChat').hidden=!reading.open;
+  el('readingToggle').setAttribute('aria-expanded',String(reading.open));
+  el('readingToggle').textContent=reading.open?'收起 AI 对话':'打开 AI 对话';
+  const documents=reading.documents.filter(d=>reading.selected.has(d.id));
+  el('readingScope').innerHTML=documents.length?`<div class="reading-scope-label">限定已选资料 ${documents.length}/3
+    <button class="ref" type="button" data-reading-clear>恢复全库</button></div>
+    ${documents.map(d=>`<div class="reading-selected"><span title="${esc(d.title)}">${esc(d.title)}</span>
+      <button type="button" class="ref" aria-label="移除 ${esc(d.title)}" data-reading-remove="${d.id}">移除</button></div>`).join('')}`:
+    '默认检索整个知识库。可勾选 1–3 份资料限定范围。';
+  el('readingSend').disabled=!ready;
+  el('readingQuestion').disabled=!ready;
+  el('readingQuestion').placeholder=documents.length?'围绕所选资料提问':'向寿险精算知识库提问';
+  el('readingNotice').textContent=reading.error||(reading.request?'正在自动检索资料并生成回答…':reading.enabled?'':'AI 对话暂未启用。');
+  const thread=el('readingThread');
+  if(reading.renderedHistory===reading.history)return;
+  reading.renderedHistory=reading.history;
+  thread.innerHTML=reading.history.map(turn=>`<div class="bubble ${turn.role==='user'?'user':''}">${tutorAnswer(turn.content)}${readingTrace(turn.metadata)}
+    ${(turn.references||[]).map(ref=>`<details class="reading-reference"><summary>${esc(ref.label)}　${esc(ref.title)}</summary>
+      ${readingIndicator(ref)}<blockquote>${esc(ref.excerpt)}</blockquote>${readingLink(ref.url,'查阅出处 ↗')}</details>`).join('')}</div>`).join('');
+  thread.scrollTop=thread.scrollHeight;
+}
+function selectReading(id,only){
+  const next=only?new Set([id]):new Set(reading.selected);
+  if(!only){
+    if(next.has(id))next.delete(id);
+    else if(next.size<3)next.add(id);
+    else {
+      reading.error='最多同时选择三份资料。';
+      el('readingStatus').textContent=el('readingStatus').textContent.replace(/ · 最多同时选择三份资料。$/,'')+' · '+reading.error;
+      readingPanel();return false;
+    }
+  }
+  setReadingSelection(next);
+  return true;
+}
+function setReadingSelection(next){
+  if(next.size!==reading.selected.size||[...next].some(item=>!reading.selected.has(item))){
+    reading.request?.abort();
+    reading.request=null;
+    reading.selected=next;
+    reading.history=[];
+    el('readingQuestion').value='';
+  }
+  reading.error='';
+  for(const input of el('readingRows').querySelectorAll('input[data-reading-id]'))
+    input.checked=next.has(Number(input.dataset.readingId));
+  el('readingStatus').textContent=el('readingStatus').textContent.replace(/已选 \d\/3.*$/,'已选 '+next.size+'/3');
+  readingPanel();
+}
+async function requestReading(question){
+  if(!reading.enabled||reading.request||!question.trim())return;
+  const controller=new AbortController();
+  reading.request=controller;
+  reading.error='';
+  readingPanel();
+  const history=reading.history.slice(-4).map(({role,content})=>({role,content:content.slice(0,role==='user'?500:3000)}));
+  const selection=[...reading.selected];
+  const timer=setTimeout(()=>controller.abort(),75000);
+  try{
+    const res=await fetch(readingEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ids:selection,question:question.trim(),history}),signal:controller.signal});
+    const data=await res.json();
+    if(reading?.request!==controller)return;
+    if(!res.ok){
+      reading.error=typeof data.error==='string'?data.error:'无法完成提问，请稍后重试。';
+      return;
+    }
+    if(typeof data.answer!=='string'||!data.answer.trim()||!Array.isArray(data.references))throw new Error();
+    const references=data.references.filter(ref=>selection.length?selection.includes(ref.id):reading.documents.some(d=>d.id===ref.id));
+    reading.history.push({role:'user',content:question},{role:'assistant',content:data.answer,references,metadata:data.metadata});
+    reading.history=reading.history.slice(-24);
+    el('readingQuestion').value='';
+  }catch{
+    if(reading?.request===controller)reading.error=controller.signal.aborted?'等待超时，请稍后重试。':'暂时无法连接 AI 阅读助手。';
+  }finally{
+    clearTimeout(timer);
+    if(reading?.request===controller){
+      reading.request=null;
+      readingPanel();
+      if(reading.open)el('readingQuestion').focus();
+    }
+  }
+}
+async function mountReading(){
+  const current=reading;
+  const show=open=>{
+    reading.open=open;readingPanel();
+    if(open)el('readingClose').focus();
+    else el('readingToggle').focus();
+  };
+  el('readingToggle').onclick=()=>show(!reading.open);
+  el('readingClose').onclick=()=>show(false);
+  el('readingScope').onclick=event=>{
+    const {readingRemove,readingClear}=event.target.dataset;
+    if(readingRemove)selectReading(Number(readingRemove),false);
+    else if(readingClear!==undefined)setReadingSelection(new Set());
+    else return;
+    (el('readingScope').querySelector('button')||el('readingClose')).focus();
+  };
+  el('readingForm').onsubmit=event=>{event.preventDefault();return requestReading(el('readingQuestion').value)};
+  el('readingRows').onchange=event=>{
+    const box=event.target;
+    if(box.dataset.readingId&&!selectReading(Number(box.dataset.readingId),false))box.checked=false;
+  };
+  el('readingRows').onclick=event=>{
+    const id=Number(event.target.dataset.readingExplain);
+    if(!id)return;
+    selectReading(id,true);
+    show(true);
+    el('readingQuestion').value='请解释这份资料的要点，以及它和本课知识点的关系。';
+    el('readingQuestion').focus();
+  };
+  for(const id of ['readingSearch','readingChapter','readingSource','readingCategory','readingSort'])
+    el(id).oninput=()=>{reading.page=0;readingRows()};
+  el('readingPager').onclick=event=>{
+    if(!['readingPrev','readingNext'].includes(event.target.id))return;
+    const forward=event.target.id==='readingNext';
+    reading.page+=forward?1:-1;
+    readingRows();
+    (el(event.target.id).disabled?el(forward?'readingPrev':'readingNext'):el(event.target.id)).focus();
+  };
+  readingPanel();
+  try{
+    const res=await fetch(readingEndpoint);
+    const data=await res.json();
+    if(reading!==current)return;
+    if(!res.ok||!Array.isArray(data.documents))throw new Error();
+    reading.documents=data.documents;
+    reading.enabled=data.enabled===true;
+    for(const [name,key] of [['Source','source'],['Category','tags']]){
+      const select=el('reading'+name);
+      const values=[...new Set(reading.documents.flatMap(d=>d[key]))].sort();
+      for(const value of values)select.add(new Option(name==='Category'?readingCategories[value]||value:value,value));
+    }
+    readingRows();readingPanel();
+  }catch{
+    if(reading===current)el('readingStatus').textContent='资料库暂不可用，请刷新后重试。';
+  }
+}
+
 window.addEventListener('hashchange',openRoute);
 openRoute();

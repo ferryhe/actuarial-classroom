@@ -11,6 +11,7 @@
 !/.github/workflows/ci.yml
 !/tests/
 !/tests/check.cjs
+!/tests/reading.sql
 !/tutor.py
 !/tests/test_tutor.py
 !/tests/test_calculator.py

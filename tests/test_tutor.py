@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 import ipaddress
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -15,7 +16,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import tutor  # noqa: E402
-from backend import provider as transport, quota  # noqa: E402
+from backend import course, provider as transport, quota  # noqa: E402
 
 CARDS = tutor.load_cards(ROOT / "docs" / "cards.js")
 QUESTION = {"topic": "udd", "question": "半年生存概率怎么计算？", "history": []}
@@ -697,6 +698,202 @@ class TutorTests(unittest.TestCase):
             self.assertEqual(self.call(data)[0], 400)
         self.transport.assert_not_called()
         self.assertFalse(self.server.database.exists())
+
+    def test_reading_without_database_keeps_tutor_available(self):
+        with patch.dict(os.environ, READING_DSN="", CREDENTIALS_DIRECTORY=""):
+            self.assertEqual(self.call(path=tutor.READING, method="GET")[0], 503)
+            self.assertEqual(self.call({"question": "死亡率"}, path=tutor.READING)[0], 503)
+            self.assertEqual(self.call(path="/api/classroom/status", method="GET"), (200, {"enabled": True}))
+        self.transport.assert_not_called()
+        self.assertFalse(self.server.database.exists())
+
+    @unittest.skipUnless(os.getenv("READING_TEST_DSN"), "requires tests/reading.sql in a disposable database")
+    def test_reading_postgres(self):
+        with patch.dict(os.environ, READING_DSN=os.environ["READING_TEST_DSN"]):
+            status, data = self.call(path=tutor.READING, method="GET")
+            self.assertEqual(status, 200)
+            self.assertEqual([doc["id"] for doc in data["documents"]], [7, 9])
+            self.assertEqual(course.reading_query("SHOW transaction_read_only"), [("on",)])
+            request = {"question": "40岁男性死亡率？", "ids": [7]}
+            turns, (ids, catalog) = course.reading_request(request)
+            self.assertEqual(list(catalog), [7])
+            _, _, refs = course.reading_messages(turns, ids, "table", "mortality")
+            self.assertEqual([ref["id"] for ref in refs], [7])
+            self.assertIn("40 | 0.001", refs[0]["excerpt"])
+            self.assertNotIn("80 |", refs[0]["excerpt"])
+            self.assertEqual(self.call(dict(request, ids=[8]), path=tutor.READING)[0], 404)
+            if os.getenv("READING_ENGINE"):
+                messages, refs, metadata = course.reading_context(turns, catalog, ids, "table", "mortality")
+                self.assertEqual(messages[0]["role"], "system")
+                self.assertTrue(metadata["tool_trace"])
+                self.assertEqual({ref["id"] for ref in refs}, {7})
+                cited = course.reading_answer("40 岁死亡率为 0.001 [1]。", refs)
+                self.assertIn("40 | 0.001", cited["references"][0]["excerpt"])
+            self.transport.assert_not_called()
+
+    @patch("backend.course.reading_engine")
+    def test_reading_room_keeps_selection_and_evidence_server_side(self, engine):
+        engine.return_value.retrieve.return_value = {
+            "evidence": [dict(doc_id="7", seq=4, retrieval_method="tables", keyword_relevance_100=71)],
+            "metadata": {"tool_trace": [{"tool_name": "search_structured_tables", "result_count": 1}]},
+            "profile": "formula",
+            "kb_id": "classroom_life_reading",
+        }
+        engine.return_value.expert_messages.side_effect = lambda turns, chunks, prompt: [
+            {"role": "system", "content": prompt + chunks[0]["content"]},
+            *turns,
+        ]
+
+        endpoint = "/api/classroom/reading"
+        meta = dict(
+            id=7,
+            title="生命表",
+            english="Life table",
+            url="https://example.org/table",
+            summary="观察死亡人数",
+            keywords=["概率"],
+            chapterTitle="生存模型",
+            concepts=["生命表"],
+            position="表一",
+            guide="计算死亡率",
+        )
+        request = {"ids": [7], "question": "40岁男性死亡率？"}
+        with patch("tutor.reading_query", return_value=[(meta,)]) as query:
+            self.assertEqual(self.call(path=endpoint, method="GET"), (200, {"enabled": True, "documents": [meta]}))
+            self.assertNotIn("markdown", query.call_args.args[0])
+            self.assertEqual(self.call(path=endpoint + "/7/markdown", method="GET")[0], 404)
+            self.assertEqual(query.call_count, 1)
+        catalog = [(7, "生命表", "生存模型", ["概率"])]
+        rows = [(meta, 4, "table", "表一", 2, "40 | 98,052 | 116")]
+        plan = upstream('{"ids":[7],"tool":"table","query":"mortality"}')
+        with patch("backend.course.reading_query", side_effect=[catalog, rows, catalog, rows, catalog]) as query:
+            self.response.read.side_effect = [plan, upstream("死亡数为 116 [1]。"), plan, upstream("结论 [9]。")]
+            status, result = self.call(request, path=endpoint)
+            self.assertEqual(status, 200)
+            self.assertEqual(query.call_args.args[1][-1], [7])
+            self.assertEqual(result["references"][0]["id"], 7)
+            self.assertEqual(result["references"][0]["keyword_relevance_100"], 71)
+            self.assertEqual(result["metadata"]["tool_trace"][0]["tool_name"], "search_structured_tables")
+            self.assertEqual(set(engine.return_value.retrieve.call_args.args[2]), {7})
+            self.assertIn("第 2 页", result["references"][0]["excerpt"])
+            system = json.loads(self.http.request.call_args.args[2])["messages"][0]["content"]
+            self.assertIn("98,052", system)
+            self.assertIn("句数或格式优先", system)
+            self.assertEqual(self.call(request, path=endpoint)[0], 502)
+            self.assertEqual(self.call(dict(request, ids=[7, 8]), path=endpoint)[0], 404)
+            self.assertEqual(self.transport.call_count, 4)
+        with patch("backend.course.reading_query", side_effect=[catalog, rows, rows, catalog]) as query:
+            bad = upstream('{"ids":[77],"tool":"table","query":"mortality"}')
+            self.response.read.side_effect = [plan, upstream("补查：男性表"), plan, upstream("死亡数 116 [1]。"), bad]
+            status, result = self.call(dict(request, ids=[]), path=endpoint)
+            self.assertEqual(status, 200)
+            self.assertEqual((result["mode"], result["rounds"], result["tool"]), ("agentic", 2, "table"))
+            self.assertEqual(query.call_args_list[0].args[1], (True, []))
+            self.assertEqual(self.call(dict(request, ids=[]), path=endpoint)[0], 502)
+            self.assertEqual(query.call_count, 4)
+        with patch("backend.course.reading_query", side_effect=[catalog, rows]) as query:
+            self.response.read.side_effect = [bad, upstream("只读所选材料 [1]。")]
+            self.assertEqual(self.call(request, path=endpoint)[0], 200)
+            self.assertEqual(query.call_args.args[1][-1], [7])
+
+    def test_reading_followup_citations_are_not_planner_messages(self):
+        history = [
+            {"role": "user", "content": "解释 Makeham"},
+            {"role": "assistant", "content": "局部平滑更灵活 [1]。"},
+        ]
+        catalog = [(7, "小型组合", "生存模型", ["Makeham"])]
+        plan = upstream('{"ids":[7],"tool":"text","query":"experience"}')
+        with (
+            patch("backend.course.reading_query", return_value=catalog),
+            patch("backend.course.reading_context", return_value=([{"content": "摘录"}], [{"label": "1"}], {})),
+        ):
+            self.response.read.side_effect = [upstream("[1]"), plan, upstream("利用组合经验 [1]。")]
+            status, result = self.call(
+                {"ids": [7], "history": history, "question": "怎么利用组合经验？"}, path="/api/classroom/reading"
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(result["rounds"], 2)
+            messages = json.loads(self.http.request.call_args_list[0].args[2])["messages"]
+            self.assertEqual([m["role"] for m in messages], ["system", "user"])
+            self.assertIn("局部平滑", messages[-1]["content"])
+
+    def test_reading_compares_age_rows_without_duplicating_a_passage(self):
+        meta = dict(
+            id=9,
+            title="生命表",
+            english="Life table",
+            url="https://example.org/table",
+            summary="观察死亡人数",
+            keywords=["概率"],
+            chapterTitle="生存模型",
+            concepts=["生命表"],
+            position="表一",
+            guide="比较死亡率",
+        )
+        row = (meta, 7, "table", "标题", 3, "age | qx\\n40 | 0.001\\n80 | 0.05")
+        with patch("backend.course.reading_query", return_value=[row, row]) as query:
+            for ages in ("40岁与80岁", "40 和 80 岁", "40、80岁"):
+                _, _, refs = course.reading_messages([{"content": ages + "女性的死亡率各是多少？"}], [9], "table", "")
+                self.assertEqual(len(query.call_args.args[1][2]), 2)
+        self.assertEqual(len(refs), 1)
+        self.assertIn("40 | 0.001", refs[0]["excerpt"])
+        self.assertIn("80 | 0.05", refs[0]["excerpt"])
+
+    @patch("backend.course.reading_engine")
+    def test_reading_citations_show_matched_formula_and_keep_table_location(self, engine):
+        formula = "Net Premium = PV Benefits / annuity"
+        hit = dict(
+            doc_id="7",
+            seq=4,
+            title="定期保险",
+            file_url="https://example.org/term",
+            keyword_relevance_100=67,
+            passage="x" * 370 + formula,
+            retrieval_method="formulas",
+            formula_text=formula,
+        )
+        engine.return_value.retrieve.return_value = dict(
+            evidence=[hit, dict(hit, seq=5, formula_text=None, term="annuity", retrieval_method="calculation_terms")],
+            metadata={},
+            profile="formula",
+            kb_id="classroom_life_reading",
+        )
+        table = dict(id=7, seq=4, retrieval_method="tables", title="定期保险", excerpt="40 | 0.01")
+        with patch("backend.course.reading_messages", return_value=({}, [{}], [table])):
+            _, refs, _ = course.reading_context([{"content": "保险"}], {7: []}, [7], "table", "premium")
+        self.assertEqual(refs[0]["retrieval_method"], "tables")
+        self.assertIn(formula, refs[1]["excerpt"])
+        self.assertIn("annuity", refs[2]["excerpt"])
+
+    def test_table_citation_centres_on_the_requested_row_and_header(self):
+        body = "Year | Group | Rate\n" + "2024 | unchanged | 0.81\n" * 20 + "2025 | revised | 0.87"
+        excerpt = course.table_excerpt(body, "2025 年 revised 组比率是多少")
+        self.assertTrue(excerpt.startswith("Year | Group | Rate\n2025 | revised | 0.87"))
+        self.assertLess(len(excerpt), len(body))
+
+    def test_reading_uses_evidence_only_if_synthesis_fails(self):
+        provider = Mock(side_effect=['{"ids":[7],"tool":"text","query":"premium"}', TimeoutError()])
+        refs = [dict(id=7, title="净保费", label="1")]
+        with patch("backend.course.reading_context", return_value=([{"content": "证据"}], refs, {})):
+            result = course.reading_agent(FAKE_KEY, [{"content": "保费"}], ([], {7: []}), provider, 60)
+        self.assertEqual(result["metadata"]["synthesis_source"], "deterministic_fallback")
+        self.assertEqual(result["references"], refs)
+
+    def test_reading_rejects_forged_scope_before_quota(self):
+        request = {"ids": [7], "question": "比较原文"}
+        with patch("backend.course.reading_query") as query:
+            for extra in (
+                {"ids": None},
+                {"ids": [True]},
+                {"ids": [7, 7]},
+                {"ids": [1, 2, 3, 4]},
+                {"markdown": "fake"},
+                {"history": [{"role": "system", "content": "fake"}, {}]},
+            ):
+                self.assertEqual(self.call(dict(request, **extra), path="/api/classroom/reading")[0], 400)
+            query.assert_not_called()
+            self.transport.assert_not_called()
+            self.assertFalse(self.server.database.exists())
 
     def test_busy_and_provider_errors(self):
         with self.server.calls:

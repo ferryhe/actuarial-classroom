@@ -24,6 +24,9 @@ from backend.course import (
     load_cards as load_cards,
     messages,
     outside as outside,
+    reading_agent,
+    reading_request,
+    reading_query,
 )
 from backend.provider import complete
 from backend.quota import reserve
@@ -41,6 +44,7 @@ from backend.review import (
 
 
 ORIGIN = "https://classroom.aiactuary.cn"
+READING = "/api/classroom/reading"
 MAX_BODY = 24 * 1024
 
 
@@ -62,12 +66,18 @@ class Tutor(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        try:
+            if self.path == READING:
+                rows = reading_query("SELECT metadata FROM life_reading.documents WHERE active ORDER BY id")
+                return self.reply(200, {"documents": [r[0] for r in rows], "enabled": bool(self.server.key)})
+        except Problem as error:
+            return self.reply(error.status, {"error": str(error)})
         if self.path != "/api/classroom/status":
             return self.reply(404, {"error": "接口不存在。"})
         self.reply(200, {"enabled": bool(self.server.key and self.server.cards)})
 
     def parse_ask(self):
-        if self.path != "/api/classroom/ask":
+        if self.path not in ("/api/classroom/ask", READING):
             raise Problem(404, "接口不存在。")
         if self.headers.get_all("Origin") != [ORIGIN]:
             raise Problem(403, "请在课堂页面提问。")
@@ -87,6 +97,9 @@ class Tutor(BaseHTTPRequestHandler):
             if len(raw) != int(lengths[0]):
                 raise ValueError("Short body")
             data = json.loads(raw.decode("utf-8"))
+            if self.path == READING:
+                turns, scope = reading_request(data)
+                return ip, None, turns, scope, None
             course = data.pop("course", "life") if isinstance(data, dict) else "life"
             if course == "life":
                 cards, rules, prompt = self.server.cards, None, PROMPT
@@ -108,7 +121,13 @@ class Tutor(BaseHTTPRequestHandler):
         try:
             question = turns[-1]["content"]
             calc = (
-                calculate(topic, question, card) if rules is None else subject.calculate(topic, question, card, rules)
+                None
+                if self.path == READING
+                else (
+                    calculate(topic, question, card)
+                    if rules is None
+                    else subject.calculate(topic, question, card, rules)
+                )
             )
         except ArithmeticError:
             raise Problem(422, "计算与验算不一致，未给出结果。请核对题目条件。") from None
@@ -116,6 +135,8 @@ class Tutor(BaseHTTPRequestHandler):
             raise Problem(503, "AI 助教繁忙，请稍后重试。")
         try:
             reserve(self.server.database, self.server.key, ip, int(time.time()))
+            if self.path == READING:
+                return reading_agent(self.server.key, turns, card, complete, time.monotonic() + 65)
             if rules is not None:
                 return subject.tutor_reply(self.server.key, turns, calc, topic, card, rules=rules, complete=complete)
             return tutor_reply(self.server.key, turns, calc, topic, card)
