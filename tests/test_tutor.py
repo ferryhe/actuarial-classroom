@@ -14,8 +14,8 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import tutor
-from backend import provider as transport, quota
+import tutor  # noqa: E402
+from backend import provider as transport, quota  # noqa: E402
 
 CARDS = tutor.load_cards(ROOT / "docs" / "cards.js")
 QUESTION = {"topic": "udd", "question": "半年生存概率怎么计算？", "history": []}

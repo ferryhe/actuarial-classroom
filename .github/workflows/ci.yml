@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked --no-dev
+      - run: uv run --locked --no-dev python -B build_course.py --check
+      - run: uv run --locked --no-dev python -B -m unittest discover -s tests
+      - name: Check isolated tutor startup
+        run: |
+          STATE_DIRECTORY="$RUNNER_TEMP" .venv/bin/python -I -B tutor.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fs --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18743/api/classroom/status
+      - name: Ruff
+        if: matrix.python == '3.14'
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+      - uses: actions/setup-node@v7
+        if: matrix.python == '3.14'
+        with:
+          node-version: 24
+      - name: Classroom checks
+        if: matrix.python == '3.14'
+        run: |
+          node tests/check.cjs
+          node tests/subjects.cjs

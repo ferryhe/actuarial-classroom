@@ -173,7 +173,7 @@ if __name__ == "__main__":
     for path, content in files.items():
         if args.check:
             if not path.is_file() or path.read_bytes() != content.encode("utf8"):
-                raise SystemExit(f"Stale {path}. Run python -B build_course.py")
+                raise SystemExit(f"Stale {path}. Run uv run python -B build_course.py")
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode("utf8"))

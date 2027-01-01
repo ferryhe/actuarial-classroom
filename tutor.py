@@ -15,20 +15,28 @@ if sys.flags.isolated:
 
 from backend import Problem, agent
 from backend import subject
-from backend.calculator import calculate, checked_math, display, verified
-from backend.course import FOCUS, PROMPT, bundled_cards, in_scope, load_cards, messages, outside
+from backend.calculator import calculate, checked_math as checked_math, display as display, verified as verified
+from backend.course import (
+    FOCUS as FOCUS,
+    PROMPT,
+    bundled_cards,
+    in_scope as in_scope,
+    load_cards as load_cards,
+    messages,
+    outside as outside,
+)
 from backend.provider import complete
 from backend.quota import reserve
 from backend.review import (
-    ANNUITY_TIMING,
-    RELATIONS,
-    course_steps,
-    fixed_reasoning,
-    payment_change,
-    prose_feedback,
-    remaining_payments,
-    review_feedback,
-    rule_feedback,
+    ANNUITY_TIMING as ANNUITY_TIMING,
+    RELATIONS as RELATIONS,
+    course_steps as course_steps,
+    fixed_reasoning as fixed_reasoning,
+    payment_change as payment_change,
+    prose_feedback as prose_feedback,
+    remaining_payments as remaining_payments,
+    review_feedback as review_feedback,
+    rule_feedback as rule_feedback,
 )
 
 
