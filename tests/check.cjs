@@ -22,7 +22,12 @@ for(const m of index.matchAll(/<script defer src="\.\/([^"]+)"/g)){
   const src=read(m[1]);
   assert(!/(?:SCANS|PAGES|page-previews|data:image\/webp|XMLHttpRequest|\.pdf\b|\.pages\b)/i.test(src),m[1]);
   if(m[1]==='guide.js'){
-    assert.equal((src.match(/\bfetch\s*\(/g)||[]).length,1);
+    assert.deepEqual([...src.matchAll(/\bfetch\s*\(([^;\n]*)/g)].map(m=>m[1].trimEnd()),[
+      "question?'/api/classroom/ask':'/api/classroom/status',options)",
+      'readingEndpoint,{method:\'POST\',headers:{\'Content-Type\':\'application/json\'},',
+      'readingEndpoint)'
+    ]);
+    assert(src.includes("const readingEndpoint='/api/classroom/reading'"));
     assert(src.includes("fetch(question?'/api/classroom/ask':'/api/classroom/status',options)"));
   }else assert(!/(?:fetch\s*\(|\/ask\b|\/status\b)/i.test(src),m[1]);
   vm.runInContext(src,env,{filename:m[1]})
@@ -301,4 +306,66 @@ async function testTutor(){
   assert(!offline.html().includes('id="tutorForm"'));
   console.log('Passed: tutor origin, consent, context, escaping, fallback, cancellation and limits.');
 }
-testTutor().catch(error=>{console.error(error);process.exitCode=1});
+async function testReading(){
+  const {fixture,html}=tutorFixture('https://classroom.aiactuary.cn');
+  const docs=[{id:42,title:'死亡率 <示例>',english:'Mortality',summary:'寿险摘要',
+    keywords:['选择效应'],category:'Life',tags:['Life'],url:'https://example.org/raw',
+    source:'example.org',chapter:1,chapters:[1,4],concepts:['余寿'],kind:'文章',date:'',level:'首读',group:42}];
+  fixture.Option=class {constructor(label,value){Object.assign(this,{label,value})}};
+  fixture.URL=URL;
+  for(const id of ['readingRows','readingToggle','readingSource','readingCategory']){
+    Object.assign(element(id),{setAttribute(){},addEventListener(){},add(){},querySelectorAll:()=>[]});
+  }
+  const requests=[];
+  fixture.fetch=async(url,options)=>{
+    requests.push([url,options]);
+    return {ok:true,json:async()=>options?
+      {answer:'说明 <图片> \\(q_x\\) \\[A_x=\\sum_{k=0}^{\\infty} v^{k+1}{}_k p_x q_{x+k}\\]',metadata:{tool_trace:[{tool_name:'search_structured_tables',status:'ok',result_count:3}],evidence_count:3},references:[{id:42,retrieval_method:'tables',keyword_relevance_100:92,title:'死亡率',label:'[1]',excerpt:'资料依据',url:'https://example.org/raw'}]}:
+      {enabled:true,documents:docs}};
+  };
+  await vm.runInContext("render('reading')",fixture);
+  assert(html().includes('课后阅读室'));
+  assert(element('readingRows').innerHTML.includes('死亡率 &lt;示例&gt;'));
+  assert(element('readingRows').innerHTML.includes('https://example.org/raw'));
+  assert(!element('readingRows').innerHTML.includes('Markdown'));
+  assert(html().includes('Agentic 自动检索'));
+  assert(html().includes('寿险精算知识库'));
+  assert.equal(element('readingSend').disabled,false);
+  await vm.runInContext("requestReading('这门课有哪些参考资料？')",fixture);
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body),{ids:[],question:'这门课有哪些参考资料？',history:[]});
+  assert(element('readingThread').innerHTML.includes('资料依据'));
+  assert(element('readingThread').innerHTML.includes('表格 3'));
+  assert(element('readingThread').innerHTML.includes('关键词相关度 92%'));
+  assert(element('readingThread').innerHTML.includes('检索记录'));
+  element('readingChapter').value='4';element('readingChapter').oninput();
+  assert(element('readingRows').innerHTML.includes('死亡率'));
+  element('readingChapter').value='12';element('readingChapter').oninput();
+  assert(element('readingRows').innerHTML.includes('没有匹配'));
+  const sample=fixture.readingFiltered([
+    {...docs[0],id:4,group:8,answer:true},{...docs[0],id:1,group:1,level:'拓展'},
+    {...docs[0],id:8,group:8},{...docs[0],id:2,group:2,chapter:4}
+  ],'','','','','course');
+  assert.equal(sample.map(d=>d.id).join(','),'8,4,1,2');
+  assert.equal(vm.runInContext("readingLink('javascript:alert(1)','unsafe')",fixture),'');
+  vm.runInContext("selectReading(42,true)",fixture);
+  await vm.runInContext("requestReading('死亡率是什么？')",fixture);
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body),{ids:[42],question:'死亡率是什么？',history:[]});
+  assert(element('readingThread').innerHTML.includes('说明 &lt;图片&gt;'));
+  assert(element('readingThread').innerHTML.includes('class="katex"'));
+  assert(element('readingThread').innerHTML.includes('class="katex-display"'));
+  assert(!element('readingThread').innerHTML.includes('katex-error'));
+  assert(element('readingThread').innerHTML.includes('资料依据'));
+  assert(element('readingScope').innerHTML.includes('data-reading-remove="42"'));
+  let finish, signal;
+  fixture.fetch=(_,opts)=>new Promise(resolve=>{signal=opts.signal;finish=resolve});
+  const pending=vm.runInContext("requestReading('跟进')",fixture);
+  vm.runInContext("selectReading(42,false)",fixture);
+  assert(signal.aborted);
+  finish({ok:true,json:async()=>({answer:'旧回答',references:[]})});
+  await pending;
+  assert.equal(element('readingThread').innerHTML,'');
+  assert.equal(element('readingSend').disabled,false);
+  assert(element('readingScope').innerHTML.includes('默认检索整个知识库'));
+  console.log('Passed: reading filters, default and scoped Agentic questions, citations and stale answer cancellation.');
+}
+testTutor().then(testReading).catch(error=>{console.error(error);process.exitCode=1});

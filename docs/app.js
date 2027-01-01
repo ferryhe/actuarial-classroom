@@ -14,6 +14,7 @@ const pad=n=>String(n).padStart(2,'0');
 const prefix=localBook?'':'actuarial-classroom.';
 const chapterKey=(book,ch)=>prefix+book.id+(book.id==='life'?'':'.')+pad(ch.number)+'.v1';
 const lifeCourse=courses[0].id==='life';
+if(lifeCourse&&!localBook)names.reading='课后阅读室';
 const topicsKey=prefix+(lifeCourse?'':courses[0].id+'.')+'last-topic';
 const libraryUrl=lifeCourse?'#courses':'../../index.html#courses';
 const directory=typeof CATALOG==='undefined'?courses:CATALOG;
@@ -51,7 +52,7 @@ function chapterOf(id) {
   }
 }
 function catalog(book){
-  stopTutor();tab="catalog";chapter=null;
+  stopTutor();if(typeof stopReading==='function')stopReading();tab="catalog";chapter=null;
   const library=!book;
   const last=stored(topicsKey),recent=chapterOf(last);
   const resume=recent&&(!book||recent.book===book);
@@ -89,6 +90,7 @@ function catalog(book){
     <span class="eyebrow">${library?'课程目录':count+' 个章节　 /　 '+total+' 个知识点'}</span>
     <h1>${heading}</h1><p>${intro}</p>
     ${start?'<a class="btn primary" href="#study/'+start+'">'+(resume?'继续学习 · '+CARDS.find(x=>x.id===last).title:'开始学习')+'　→</a>':''}
+    ${start&&book.id==='life'&&!localBook?' <a class="btn" href="#reading/'+start+'">课后阅读室 →</a>':''}
     </div>
     <svg viewBox="0 0 410 210" fill="none" aria-hidden="true">
       <defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#69b59b" stop-opacity=".38"/><stop offset="1" stop-color="#69b59b" stop-opacity=".04"/></linearGradient></defs>
@@ -161,15 +163,23 @@ function choose(id,to='study',fromRoute=false){
  render(to)
 }
 function render(to=tab,reset=true){
+ if(to!=='reading'&&typeof stopReading==='function')stopReading();
  if(!localBook&&(to!=='chat'||mode!=='deepseek'))stopTutor();
  tab=to;
- el('frame').className='frame';
+ el('frame').className=to==='reading'?'frame reading-frame':'frame';
  el('back').href='#course/'+course.id;
  el('back').textContent='← 章节目录';
  const hash='#'+tab+'/'+active;
  if(location.hash!==hash) history[location.hash?'pushState':'replaceState'](null,'',hash);
  document.title=(tab==='study'?card(active).title:names[tab])+' · '+chapter.title+' · '+course.title;
  el('tabs').innerHTML=Object.entries(names).map(([k,v])=>btn(v,"render('"+k+"')",tab===k?'on':'')).join('');
+ if(to==='reading'){
+  el('rail').innerHTML='';
+  el('main').innerHTML=readingView();
+  el('tabs').querySelector('.on')?.setAttribute('aria-current','page');
+  if(reset)window.scrollTo(0,0);
+  return mountReading();
+ }
  sidebar();const c=card(active);
  el('main').innerHTML=({study:studyView,path:pathView,chat:chatView,lesson:lessonView,quiz:quizView,bank:bankView,review:reviewView,source:localBook?sourceView:null})[tab](c);
  if(lifeCourse&&tab==='study'&&['udd','balducci','cfm'].includes(c.id))plot();

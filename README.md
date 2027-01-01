@@ -15,6 +15,16 @@
 | 11 | 一些完全离散险种的净准备金 | [保费差法](docs/index.html#study/policy) |
 | 12 | 完全连续险种的净准备金 | [准备金瞬时变化率](docs/index.html#study/contloss) |
 
+## 课后阅读室
+
+寿险课程目录和各章工具栏可打开「课后阅读室」。页面默认按当前章节筛选，也收录关联到本章的跨章材料。可以按来源、分类和关键词缩小范围，点标题看导读，点原文访问来源网站。Markdown 仅在后台用于构建知识库。
+
+展开 AI 阅读助手即可使用默认的寿险精算知识库。列表筛选只影响浏览。勾选一至三份材料可限制提问范围，清空选择即恢复全库。点击发送后，DeepSeek 根据问题、最近两轮对话和范围内的目录规划检索，按需查正文、表格或公式，再根据相关片段作答。证据不足时可补查一次。改变选择会清空本轮对话。阅读助手与课堂助教共用额度，引用可展开核对。模型解释没有经过课程计算器验算，表格与公式请对照原文。
+
+阅读室通过同源 `/api/classroom/reading` 服务读取资料，离线打开 HTML 不能查询数据库。课堂使用主站 Agentic 的公式档案，依次检索公式、计算术语、表格，再按问题类型查询标题、章节、摘要和关系。仅在寿险库内筛选和排序，专家模式引用可展开，模型合成失败时可直接核对证据。检索依赖由信息检索项目的 `scripts/package_life_agentic.py` 构建，服务器只读安装在网站目录外，测试可用 `READING_ENGINE` 指向该 ZIP。
+
+`uv sync --locked --no-dev` 会安装阅读室所需的 `psycopg2-binary`。服务从环境变量 `READING_DSN` 或服务凭据 `reading_dsn` 读取 PostgreSQL 连接。只授予 `life_reading` 模式的 USAGE 和其中 `documents(id, metadata, active)`、`passages` 的 SELECT。仅导入允许使用摘要、引用并用于模型讲解的资料。正文、索引、私有检索组件和凭据不得放入公开仓库或静态目录。
+
 ## 先做一个小实验
 
 100 人刚过生日，预计一年后还有 64 人活着。半年时，你预计还有多少人？
@@ -130,7 +140,9 @@ uv run python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 用 `uv run ruff format .` 格式化代码。CI 在 Python 3.13 和 3.14 上分别校验课程产物并运行单元测试。可用 `uv run --python 3.13 --locked --no-dev python -B -m unittest discover -s tests` 在本地检查最低版本。
 
-助教运行时只依赖 Python 标准库。生产环境应在目标主机上用 Python 3.14 验证 SQLite、TLS、课程加载和隔离启动后，再将服务解释器切换到 3.14，保留 `-I -B tutor.py` 启动参数。服务由仓库外的部署配置指定解释器，修改 `.python-version` 不会切换线上版本。
+CI 在两个 Python 版本下都使用临时 PostgreSQL 16 检查只读查询、资料筛选、表格引用和隔离启动后的阅读室接口。要在本地复现，请在空的测试库执行 [tests/reading.sql](tests/reading.sql)，将 `READING_TEST_DSN` 设为该库的连接串，再运行上述单元测试。未设置时只跳过数据库集成测试。测试使用合成资料，模型和私有检索组件由测试替身模拟。
+
+生产服务通过仓库外的配置指定 Python 3.14 解释器，保留 `-I -B tutor.py` 启动参数。更新前在目标主机核对 SQLite、TLS、课程加载、PostgreSQL 驱动和检索组件。更新后分别检查 `/api/classroom/status` 和 `/api/classroom/reading`，并验证阅读助手能检索到所选资料。未配置阅读室数据库时普通助教仍可独立使用。
 
 打开 [本地预览](http://127.0.0.1:8080/)。原有链接仍按工具名和知识点 ID 定位。请检查暂存的文件，避免提交未获准公开的课件、学生记录或本机配置。
 

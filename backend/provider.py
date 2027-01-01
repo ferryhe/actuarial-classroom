@@ -15,7 +15,10 @@ def complete(key, turns, stage, calls, deadline):
         "max_tokens": 4096,
         "stream": False,
     }
-    if stage in ("review", "confirm", "recheck"):
+    if stage == "reading_plan":
+        params.update(thinking={"type": "disabled"}, max_tokens=384)
+        del params["reasoning_effort"]
+    if stage in ("review", "confirm", "recheck", "reading_plan"):
         params["response_format"] = {"type": "json_object"}
     body = json.dumps(params, ensure_ascii=False).encode()
     start = time.monotonic()
