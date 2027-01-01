@@ -88,7 +88,7 @@
 2. 在[本体定义](courses/life/ontology.json)登记共用单位、变量、定义域、时点偏移与量纲。符号同名但意义不同的变量使用不同的 ID。
 3. 在本章 `concepts` 中按 ID 登记英文名、变量、单位、前提、时点、边界及跨章关联。跨章推导须有直接关联，并给出三步推导。新增核算题需同步更新计算、验算与讲解规则。
 4. 在[开放题库](courses/life/questions.json)中填写题号、知识卡 ID、题型、难度和题干。章节从卡片归属确定。教师参考、错稿、回归测试记录留在仓库外。参数化选择题及自动判分规则见 [questions.js](docs/questions.js)。
-5. 运行 `python -B build_course.py` 合并并校验数据，提交源文件和生成的 `docs/cards.js`。浏览器、离线课堂和助教读取同一份生成数据。脚本只编译人工整理的语义，不会根据课件自行推断定义或证明数学正确性。
+5. 运行 `uv run python -B build_course.py` 合并并校验数据，提交源文件和生成的 `docs/cards.js`。浏览器、离线课堂和助教读取同一份生成数据。脚本只编译人工整理的语义，不会根据课件自行推断定义或证明数学正确性。
 
 ## 接入新课程
 
@@ -115,15 +115,22 @@
 
 ## 本地预览与检查
 
-静态课堂直接使用 `docs/`，不需要构建服务或 API 密钥。脚本、样式和数学字体均使用相对路径。可先检查课程内容和助教逻辑，再启动本地预览。
+静态课堂直接使用 `docs/`，不需要构建服务或 API 密钥。维护课程和助教时请安装 [uv](https://docs.astral.sh/uv/) 和 Node.js 24。最低支持 Python 3.13，日常开发由 `.python-version` 默认选择 3.14。使用 `uv` 管理环境和依赖，更新依赖时一并提交 `uv.lock`。
 
 ~~~sh
-python -B build_course.py --check
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+uv run python -B build_course.py --check
+uv run python -B -m unittest discover -s tests
 node tests/check.cjs
 node tests/subjects.cjs
-python -B -m unittest discover -s tests
-python -m http.server 8080 --bind 127.0.0.1 --directory docs
+uv run python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ~~~
+
+用 `uv run ruff format .` 格式化代码。CI 在 Python 3.13 和 3.14 上分别校验课程产物并运行单元测试。可用 `uv run --python 3.13 --locked --no-dev python -B -m unittest discover -s tests` 在本地检查最低版本。
+
+助教运行时只依赖 Python 标准库。生产环境应在目标主机上用 Python 3.14 验证 SQLite、TLS、课程加载和隔离启动后，再将服务解释器切换到 3.14，保留 `-I -B tutor.py` 启动参数。服务由仓库外的部署配置指定解释器，修改 `.python-version` 不会切换线上版本。
 
 打开 [本地预览](http://127.0.0.1:8080/)。原有链接仍按工具名和知识点 ID 定位。请检查暂存的文件，避免提交未获准公开的课件、学生记录或本机配置。
 

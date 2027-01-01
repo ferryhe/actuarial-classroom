@@ -3,6 +3,12 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/.python-version
+!/pyproject.toml
+!/uv.lock
+!/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
 !/tests/
 !/tests/check.cjs
 !/tutor.py

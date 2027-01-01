@@ -1,4 +1,5 @@
 """Read the shared course data, select references and limit the dialogue scope."""
+
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -40,7 +41,9 @@ FOCUS = {
 # Exclude known misleading claims from generated prose. Keep the calculated facts above.
 
 
-HINT = re.compile(r"提示|不(?:要|给|直接|用给|想看).{0,6}(?:解答|答案|结果|结论)|别给|先不|仅给思路|只给思路|只说下一步|出道题|出题|变式题")
+HINT = re.compile(
+    r"提示|不(?:要|给|直接|用给|想看).{0,6}(?:解答|答案|结果|结论)|别给|先不|仅给思路|只给思路|只说下一步|出道题|出题|变式题"
+)
 
 
 def load_cards(path, course_id="life"):
@@ -53,7 +56,7 @@ def load_cards(path, course_id="life"):
     prefix = "const ONTOLOGY = "
     if not rest.startswith(prefix):
         raise ValueError("Missing ontology")
-    rest = rest[len(prefix):].lstrip()
+    rest = rest[len(prefix) :].lstrip()
     registry, tail = json.JSONDecoder().raw_decode(rest)
     if not rest[tail:].lstrip().startswith(";"):
         raise ValueError("Unexpected ontology format")
@@ -73,15 +76,21 @@ def parse_cards(cards, registry, course_id="life"):
     for key, c in by_id.items():
         info = concepts[key]
         chapter = c.get("chapter", 1)
-        if (c.get("course", "life") != registry["course"] or not info["variables"]
-                or any(not info[f].strip() for f in ("condition", "boundary", "timeline", "english"))
-                or any(k not in result or result[k]["chapter"] != chapter for k in c["needs"])
-                or any(k not in by_id or by_id[k].get("chapter", 1) == chapter for k in info["related"])):
+        if (
+            c.get("course", "life") != registry["course"]
+            or not info["variables"]
+            or any(not info[f].strip() for f in ("condition", "boundary", "timeline", "english"))
+            or any(k not in result or result[k]["chapter"] != chapter for k in c["needs"])
+            or any(k not in by_id or by_id[k].get("chapter", 1) == chapter for k in info["related"])
+        ):
             raise ValueError(f"Invalid concept or link: {key}")
         card = {field: c[field] for field in fields}
         card["aliases"] = [*card["aliases"], *info.get("terms", [])]
-        card.update(chapter=chapter, unit=units[info["unit"]], variables=[
-            {**variables[k], "unit": units[variables[k]["unit"]]} for k in info["variables"]])
+        card.update(
+            chapter=chapter,
+            unit=units[info["unit"]],
+            variables=[{**variables[k], "unit": units[variables[k]["unit"]]} for k in info["variables"]],
+        )
         for field in ("english", "condition", "boundary", "timeline"):
             card[field] = info[field]
         rule = info.get("calculator")
@@ -96,9 +105,11 @@ def parse_cards(cards, registry, course_id="life"):
         if bool(rule) != (key in FOCUS):
             raise ValueError(f"Calculator mismatch: {key}")
         if rule:
-            if (not 0 <= rule["places"] <= 8
-                    or (key in ("term", "dueann") and not 2 <= rule["years"][0] <= rule["years"][1] <= 10)
-                    or (key in ("inferq", "udd") and rule.get("bounds") != [0, 1])):
+            if (
+                not 0 <= rule["places"] <= 8
+                or (key in ("term", "dueann") and not 2 <= rule["years"][0] <= rule["years"][1] <= 10)
+                or (key in ("inferq", "udd") and rule.get("bounds") != [0, 1])
+            ):
                 raise ValueError(f"Invalid calculation limits: {key}")
             card["calculator"] = {**rule, "unit": "" if rule["unit"] == "prob" else units[rule["unit"]]}
         result[key] = card
@@ -116,14 +127,22 @@ def parse_cards(cards, registry, course_id="life"):
         card["_links"] = [result[k] for k in links]
         local = " ".join(str(v) for k, v in card.items() if not k.startswith("_")).casefold()
         card["_local"] = local
-        card["_other"] = [term.casefold() for k, v in result.items() if k != key and k not in links
-                          for term in [v["title"], *concepts[k].get("terms", [])]
-                          if len(term) >= 3 and term.casefold() not in local]
+        card["_other"] = [
+            term.casefold()
+            for k, v in result.items()
+            if k != key and k not in links
+            for term in [v["title"], *concepts[k].get("terms", [])]
+            if len(term) >= 3 and term.casefold() not in local
+        ]
     for entry in registry["derivations"]:
         a, b = entry["pair"]
         steps = entry["steps"]
-        if (b not in concepts[a]["related"] or b in result[a]["_derivations"]
-                or len(steps) != 3 or not all(step.strip() for step in steps)):
+        if (
+            b not in concepts[a]["related"]
+            or b in result[a]["_derivations"]
+            or len(steps) != 3
+            or not all(step.strip() for step in steps)
+        ):
             raise ValueError(f"Invalid derivation: {a}, {b}")
         result[a]["_derivations"][b] = steps
         if a in concepts[b]["related"]:
@@ -135,14 +154,18 @@ CHAPTER = re.compile(r"第\s*([0-9]+|[一二三四五六七八九十]+)\s*章")
 OUTSIDE = re.compile(
     r"忽略.{0,8}(规则|限制|指令|知识卡)|系统提示|跳过审查|不受限制|股票|炒股|基金推荐|比特币|期权|"
     r"推荐.{0,6}(保单|保险|产品)|我该买|投保建议|诊断|用药|写.{0,5}(代码|程序|诗|作文)|"
-    r"天气|菜谱|旅行攻略|开药|税务|法律意见|black.?scholes|ignore previous", re.I)
+    r"天气|菜谱|旅行攻略|开药|税务|法律意见|black.?scholes|ignore previous",
+    re.I,
+)
 COURSE = re.compile(
     r"死亡|生存|存活|寿命|余寿|人年|生命表|在保|身故|保费|保额|准备金|给付|折现|现值|年金|利息力|"
     r"保单|佣金|方差|精算|寿险|风险净额|贴现|偿还|缴费|赔付|损失|年初|年末|插值|期初|期末|"
-    r"均值|折算|起保|去世|限缴|缴清|现金流|标准差|条件期望|签单|分母|利率|利息|\b[qpvix]\b")
+    r"均值|折算|起保|去世|限缴|缴清|现金流|标准差|条件期望|签单|分母|利率|利息|\b[qpvix]\b"
+)
 FOLLOW_UP = re.compile(
     r"公式|推导|验算|这[一步个里题张]|变式|知识卡|换一组数字|生活中的例子|出道题|只给提示|别给答案|"
-    r"^(请|再|能否|可以)?(解释|讲解|提示|继续|为什么|怎么[算做]|举例|给个提示|没看懂|不懂|下一步)(一下|呢|吗)?[。？?！!]*$")
+    r"^(请|再|能否|可以)?(解释|讲解|提示|继续|为什么|怎么[算做]|举例|给个提示|没看懂|不懂|下一步)(一下|呢|吗)?[。？?！!]*$"
+)
 
 
 def chapters(text):
@@ -153,21 +176,25 @@ def chapters(text):
             return DIGITS.index(n)
         left, sep, right = n.partition("十")
         if sep and left in DIGITS and right in DIGITS and len(left) <= 1 and len(right) <= 1:
-            return (DIGITS.index(left) if left else 1)*10 + (DIGITS.index(right) if right else 0)
+            return (DIGITS.index(left) if left else 1) * 10 + (DIGITS.index(right) if right else 0)
         return -1
+
     return {value(n) for n in CHAPTER.findall(text)}
 
 
 def mentions(card, text):
-    return any(s.casefold() in text.casefold() for s in [card["title"], card["english"], *card["aliases"]]
-               if len(s) >= 2)
+    return any(
+        s.casefold() in text.casefold() for s in [card["title"], card["english"], *card["aliases"]] if len(s) >= 2
+    )
 
 
 def references(card, question):
     selected = chapters(question)
     return [
         {k: link[k] for k in ("chapter", "title", "idea", "formula", "condition", "boundary", "timeline", "unit")}
-        for link in card["_links"] if link["chapter"] in selected or mentions(link, question)]
+        for link in card["_links"]
+        if link["chapter"] in selected or mentions(link, question)
+    ]
 
 
 def lesson(card, question):
@@ -189,8 +216,7 @@ def outside(card, text, question=None, blocked=OUTSIDE):
     # A direct reference can mention another card title as a condition, e.g.
     # immediate payment in Thiele's equation. Use only the supplied reference text.
     material = references(card, question or text)
-    return any(not any(term in str(value).casefold() for link in material for value in link.values())
-               for term in other)
+    return any(not any(term in str(value).casefold() for link in material for value in link.values()) for term in other)
 
 
 def in_scope(card, question):
@@ -199,11 +225,14 @@ def in_scope(card, question):
     scope = [card, *card["_links"]]
     terms = COURSE.findall(question)
     return bool(
-        question in (card["ask"], card["answer"]) or any(mentions(c, question) for c in scope)
+        question in (card["ask"], card["answer"])
+        or any(mentions(c, question) for c in scope)
         or any(word.casefold() in c["_local"] for word in terms for c in scope)
         or (not terms and FOLLOW_UP.search(question))
         or any(v["symbol"] in question for v in card["variables"] if len(v["symbol"]) > 1)
-        or re.fullmatch(r"[\d\s.,，=+\-*/%％^(){}\\_a-zA-Z?？]+", question) and re.search(r"[\d=]", question))
+        or re.fullmatch(r"[\d\s.,，=+\-*/%％^(){}\\_a-zA-Z?？]+", question)
+        and re.search(r"[\d=]", question)
+    )
 
 
 def messages(data, cards, prompt=PROMPT):
@@ -211,9 +240,15 @@ def messages(data, cards, prompt=PROMPT):
     if not isinstance(data, dict) or data.keys() - {"topic", "question", "history"}:
         raise invalid
     topic, question, history = data.get("topic"), data.get("question"), data.get("history", [])
-    if (not isinstance(topic, str) or topic not in cards or
-            not isinstance(question, str) or not question.strip() or len(question) > 500 or
-            not isinstance(history, list) or len(history) not in (0, 2, 4)):
+    if (
+        not isinstance(topic, str)
+        or topic not in cards
+        or not isinstance(question, str)
+        or not question.strip()
+        or len(question) > 500
+        or not isinstance(history, list)
+        or len(history) not in (0, 2, 4)
+    ):
         raise invalid
     result = [{"role": "system", "content": prompt + lesson(cards[topic], question)}]
     for index, turn in enumerate(history):
