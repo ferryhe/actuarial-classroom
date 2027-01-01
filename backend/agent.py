@@ -1,4 +1,5 @@
 """Bounded generation, review, revision and fallback."""
+
 from http.client import HTTPException
 import json
 import re
@@ -6,9 +7,20 @@ import time
 
 from .calculator import checked_math
 from .course import FOCUS, HINT, PROMPT, in_scope, outside
-from .review import (ANNUITY_TIMING, OMIT, RELATIONS, SURVIVAL_PV, course_fallback,
-                     course_steps, fixed_reasoning, payment_change, prose_feedback,
-                     remaining_payments, review_feedback, rule_feedback)
+from .review import (
+    ANNUITY_TIMING,
+    OMIT,
+    RELATIONS,
+    SURVIVAL_PV,
+    course_fallback,
+    course_steps,
+    fixed_reasoning,
+    payment_change,
+    prose_feedback,
+    remaining_payments,
+    review_feedback,
+    rule_feedback,
+)
 
 
 EXPLAIN = """你是寿险精算助教。程序已生成计算、验算和精算结论，学生会看到原文。
@@ -42,8 +54,10 @@ FALLBACK = {
 def tutor_reply(key, turns, calc, topic, card, *, complete):
     question = turns[-1]["content"]
     if not in_scope(card, question):
-        return {"answer": f"这个问题超出「{card['title']}」及其直接关联内容。请切换到对应知识卡，或针对本卡的条件和公式提问。",
-                "review": {"status": "restricted", "calls": []}}
+        return {
+            "answer": f"这个问题超出「{card['title']}」及其直接关联内容。请切换到对应知识卡，或针对本卡的条件和公式提问。",
+            "review": {"status": "restricted", "calls": []},
+        }
     # Do not reintroduce a previously refused request through a follow-up.
     if any(not in_scope(card, t["content"]) for t in turns[1:-1:2]):
         turns = [turns[0], turns[-1]]
@@ -55,9 +69,11 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
         reference = math + "\n教学重点：" + FOCUS[topic]
         context = EXPLAIN + reference + source
     audit = REVIEW + "\n" + reference + source
-    scope = ("只讲当前卡与本次列出的关联依据，联系其他章节时说明共用条件、不同口径，不沿关系继续扩展。"
-             "按本卡解释同名符号，区别单位因子与整单金额。超范围内容不作答，条件不全时指出缺失项。"
-             "不得将示例数值、对话中的假设用于填补本题。")
+    scope = (
+        "只讲当前卡与本次列出的关联依据，联系其他章节时说明共用条件、不同口径，不沿关系继续扩展。"
+        "按本卡解释同名符号，区别单位因子与整单金额。超范围内容不作答，条件不全时指出缺失项。"
+        "不得将示例数值、对话中的假设用于填补本题。"
+    )
     context = scope + "\n" + context
     audit += "\n" + scope + "跨越以上范围、偷换时点或量纲、补设条件均判不通过。"
     if topic in ("dueann", "immediate"):
@@ -70,7 +86,9 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
         context = card["timeline"] + "按题目方向列新增与删去的给付，核对新减旧。\n" + context
         audit += "\n" + card["timeline"] + "逐字比对增删方向，文字与公式相反时必须驳回。"
     if topic == "pure":
-        audit += "\n核对方差、二阶矩与均值的折现幂次。不要把均值中的单次折现规则套到方差上，即使公式正确也要检查后面的文字。"
+        audit += (
+            "\n核对方差、二阶矩与均值的折现幂次。不要把均值中的单次折现规则套到方差上，即使公式正确也要检查后面的文字。"
+        )
     if topic == "proportional":
         notation = r"区分单期费用和全部费用的期望现值。公式中使用单个反斜线引导命令，如 $\beta G$ 和 $\ddot a$，不得在命令前添加换行。"
         context = notation + "\n" + context
@@ -80,13 +98,17 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
     if facts:
         steps = (steps + "\n\n" if steps else "") + "**题设推导（程序生成）**\n" + facts
     if calc and topic == "hatten":
-        focus = ("请解释两个不同来源的离差为何都要平方折现。若只有组间项非零，"
-                     "须说明两组条件均值之差如何缩放；若只有组内项非零，说明生存组内部的波动。")
+        focus = (
+            "请解释两个不同来源的离差为何都要平方折现。若只有组间项非零，"
+            "须说明两组条件均值之差如何缩放；若只有组内项非零，说明生存组内部的波动。"
+        )
         context += "\n" + focus
         audit += "\n" + focus
     if steps:
-        reference_note = ("下列课程推导会先展示给学生。请针对题中条件解释结论，不重复整段推导。"
-                          "判断题要明确判断原说法，使用题设具体条件。不能因补充讲解未复述推导而驳回。\n" + steps)
+        reference_note = (
+            "下列课程推导会先展示给学生。请针对题中条件解释结论，不重复整段推导。"
+            "判断题要明确判断原说法，使用题设具体条件。不能因补充讲解未复述推导而驳回。\n" + steps
+        )
         context += "\n" + reference_note
         audit += "\n" + reference_note
     if not calc and re.search("不代算|不要代入数字|不代入数值", question):
@@ -105,8 +127,10 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
     if topic in RELATIONS:
         extract, _, rule = RELATIONS[topic]
         context += "\n自检依据（仅在相关时使用，不得泄露提示题答案）：" + rule
-        audit += ("\n本卡无论通过与否，JSON 必须额外包含 claim 字段，取字符串或 null。只按候选实际说法提取，"
-                  "不要替它纠正。未作相应断言或仅引用学生错误时填 null。" + extract)
+        audit += (
+            "\n本卡无论通过与否，JSON 必须额外包含 claim 字段，取字符串或 null。只按候选实际说法提取，"
+            "不要替它纠正。未作相应断言或仅引用学生错误时填 null。" + extract
+        )
     if topic == "initial":
         context = "续期年金因子以每期一单位保费为基准，按在保条件加权，不等于实际保费现值合计。\n" + context
     if topic == "limited":
@@ -123,35 +147,58 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
         for attempt in range(2):
             draft = complete(key, writer, "rewrite" if attempt else "draft", calls, deadline)
             # Fresh context on each review, without earlier verdicts or private reasoning.
-            material = json.dumps({"dialogue": turns[1:], "already_shown": bool(math or steps),
-                                   "candidate": draft}, ensure_ascii=False)
-            reviewer = [{"role": "system", "content": audit},
-                        {"role": "user", "content": material}]
-            feedback = review_feedback(complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic)
+            material = json.dumps(
+                {"dialogue": turns[1:], "already_shown": bool(math or steps), "candidate": draft}, ensure_ascii=False
+            )
+            reviewer = [{"role": "system", "content": audit}, {"role": "user", "content": material}]
+            feedback = review_feedback(
+                complete(key, reviewer, "recheck" if attempt else "review", calls, deadline), topic
+            )
             guard = prose_feedback(topic, draft) or rule_feedback(card, question, draft)
             if topic == "timing" and facts:
                 for high, low in (("甲", "乙"), ("乙", "甲")):
-                    if (f"严格大于{low}组" in facts
-                            and re.search(rf"{low}组?(?:的)?(?:给付)?(?:期望现值|现值期望)(?:更大|更高|大于{high})", draft)):
+                    if f"严格大于{low}组" in facts and re.search(
+                        rf"{low}组?(?:的)?(?:给付)?(?:期望现值|现值期望)(?:更大|更高|大于{high})", draft
+                    ):
                         guard = "给付现值的排序与程序推导相反。核对累计死亡力、给付早晚和折现方向。"
             if topic == "risk" and facts:
                 sign = re.search("风险净额(?:必定|一定|应|将)?为([正负零])", draft)
                 if sign and "为" + sign[1] + "，单位元" not in facts:
                     guard = "风险净额符号与题给两项年末金额不符，按死亡给付减年末生存准备金判断。"
-            if calc and topic == "hatten" and "全部方差来自两组" in math and re.search(
-                    "组内偏差|相对其组均值|相对组均值", draft) and not re.search("组间|两组|组均值之差", draft):
+            if (
+                calc
+                and topic == "hatten"
+                and "全部方差来自两组" in math
+                and re.search("组内偏差|相对其组均值|相对组均值", draft)
+                and not re.search("组间|两组|组均值之差", draft)
+            ):
                 guard = "本题组内项为零，必须解释两组条件均值之差也乘折现因子，故组间方差乘其平方。"
             if outside(card, draft, question):
                 guard = "去掉超出知识卡和直接关联范围的内容。"
-            if calc and (re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
-                         or (topic in OMIT and re.search(OMIT[topic], draft))):
+            if calc and (
+                re.search(r"[\d=<>≈≠×÷%％$\\^+*/]|验算通过|核验通过|程序计算|程序验算|结论|最终答案", draft)
+                or (topic in OMIT and re.search(OMIT[topic], draft))
+            ):
                 guard += "只用中文解释指定原因，去掉重复计算和容易误解的断言。"
             # A complaint about omitted material may concern the immutable program
             # section. Ask a fresh reviewer to check the original before replacing it.
-            if (not attempt and not guard and (calc or steps)
-                    and re.search(r"未(?:给出|说明|回答|列出|展示|提供)|缺少|遗漏|没有(?:给|列|说明|回答)|需要?补充|建议补充|仅说明", feedback)):
-                confirmation = [{"role": "system", "content": audit + "\n独立核对原稿。already_shown 已经展示，"
-                                 "尤其要核对候选本身的断言是否错误。无需补写已展示的计算或推导。"}, reviewer[1]]
+            if (
+                not attempt
+                and not guard
+                and (calc or steps)
+                and re.search(
+                    r"未(?:给出|说明|回答|列出|展示|提供)|缺少|遗漏|没有(?:给|列|说明|回答)|需要?补充|建议补充|仅说明",
+                    feedback,
+                )
+            ):
+                confirmation = [
+                    {
+                        "role": "system",
+                        "content": audit + "\n独立核对原稿。already_shown 已经展示，"
+                        "尤其要核对候选本身的断言是否错误。无需补写已展示的计算或推导。",
+                    },
+                    reviewer[1],
+                ]
                 if review_feedback(complete(key, confirmation, "confirm", calls, deadline), topic):
                     break  # Two negative verdicts: retain verified course material only.
                 feedback = ""
@@ -160,8 +207,15 @@ def tutor_reply(key, turns, calc, topic, card, *, complete):
                 status = "corrected" if attempt else "passed"
                 break
             if not attempt:
-                writer = [*writer, {"role": "assistant", "content": draft},
-                          {"role": "user", "content": "保留正确推导和原有条件，只修正已指出的问题。不可引入新假设或改变题意，只给学生完整修正版。\n" + feedback}]
+                writer = [
+                    *writer,
+                    {"role": "assistant", "content": draft},
+                    {
+                        "role": "user",
+                        "content": "保留正确推导和原有条件，只修正已指出的问题。不可引入新假设或改变题意，只给学生完整修正版。\n"
+                        + feedback,
+                    },
+                ]
     except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError):
         pass  # Never publish a draft without a valid positive verdict.
 

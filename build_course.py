@@ -1,4 +1,5 @@
 """Compile the public course bundle for the static website and the tutor."""
+
 import argparse
 import json
 from pathlib import Path
@@ -23,7 +24,12 @@ def compile_course(source):
     course = read(source / "course.json")
     ontology = read(source / "ontology.json")
     if not life:
-        if set(course) - {"id", "title", "about", "chapters", "origin"} or set(ontology) != {"version", "units", "variables", "derivations"}:
+        if set(course) - {"id", "title", "about", "chapters", "origin"} or set(ontology) != {
+            "version",
+            "units",
+            "variables",
+            "derivations",
+        }:
             raise ValueError(f"Unexpected public fields for {key}")
         course.pop("origin", None)
         ontology.update(course=key, title=course["title"])
@@ -44,7 +50,9 @@ def compile_course(source):
                 raise ValueError(f"Unexpected chapter fields in {key}/{n}")
             ch["number"] = n
             for card in group:
-                if set(card) != set("id title aliases needs idea formula proof example pitfall ask answer".split()) or not SLUG.fullmatch(card["id"]):
+                if set(card) != set(
+                    "id title aliases needs idea formula proof example pitfall ask answer".split()
+                ) or not SLUG.fullmatch(card["id"]):
                     raise ValueError(f"Invalid public card: {key}/{n}")
                 card.update(course=key, chapter=n)
             previous = 0
@@ -52,10 +60,14 @@ def compile_course(source):
                 if type(end) is not int or end <= previous or not title.strip() or not goal.strip():
                     raise ValueError(f"Invalid stage in {key}/{n}")
                 previous = end
-        if (ch["number"] != n or not group or ch["stages"][-1][0] != len(group)
-                or len(ch.get("shortTitles", group)) != len(group)
-                or {c["id"] for c in group} != info.keys()
-                or any(c.get("chapter", 1) != n for c in group)):
+        if (
+            ch["number"] != n
+            or not group
+            or ch["stages"][-1][0] != len(group)
+            or len(ch.get("shortTitles", group)) != len(group)
+            or {c["id"] for c in group} != info.keys()
+            or any(c.get("chapter", 1) != n for c in group)
+        ):
             raise ValueError(f"Invalid chapter {n}, card ownership or concept list")
         cards.extend(group)
         concepts.update(info)
@@ -71,9 +83,16 @@ def compile_course(source):
         if set(item) != {"id", "topic", "kind", "level", "question"}:
             raise ValueError("Only public question fields are allowed")
         code, topic, text = item["id"], item["topic"], item["question"]
-        if (not code_pattern.fullmatch(code) or code in seen or topic not in lookup
-                or item["level"] not in ("基础", "进阶", "挑战") or not item["kind"].strip()
-                or not text.strip() or len(text) > 500 or not scope(lookup[topic], text)):
+        if (
+            not code_pattern.fullmatch(code)
+            or code in seen
+            or topic not in lookup
+            or item["level"] not in ("基础", "进阶", "挑战")
+            or not item["kind"].strip()
+            or not text.strip()
+            or len(text) > 500
+            or not scope(lookup[topic], text)
+        ):
             raise ValueError(f"Invalid, duplicate or out-of-scope question {code}")
         seen.add(code)
     if not life and {q["topic"] for q in questions} != lookup.keys():
@@ -85,9 +104,13 @@ SLUG = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]*")
 
 
 def bundle(data):
-    return "\n\n".join(f"const {name} = " + json.dumps(value, ensure_ascii=False, indent=2).replace(
-        "</", r"<\/") + ";" for name, value in data.items()) + "\n"
-
+    return (
+        "\n\n".join(
+            f"const {name} = " + json.dumps(value, ensure_ascii=False, indent=2).replace("</", r"<\/") + ";"
+            for name, value in data.items()
+        )
+        + "\n"
+    )
 
 
 def build(source=SOURCE):
@@ -99,10 +122,15 @@ def course_page():
     page = page.replace('="./', '="../../')
     for name in ("cards.js", "questions.js"):
         page = page.replace(f'="../../{name}"', f'="./{name}"')
-    return (page.replace('href="#course/life"', 'href="../../index.html#courses"')
-            .replace('href="#courses"', 'href="../../index.html#courses"')
-            .replace("从生存模型到准备金，通过互动实验、知识卡与随堂练习学习寿险精算。", "通过互动实验、知识卡与随堂练习学习本课程。")
-            .replace("精算课堂", "互动课堂"))
+    return (
+        page.replace('href="#course/life"', 'href="../../index.html#courses"')
+        .replace('href="#courses"', 'href="../../index.html#courses"')
+        .replace(
+            "从生存模型到准备金，通过互动实验、知识卡与随堂练习学习寿险精算。",
+            "通过互动实验、知识卡与随堂练习学习本课程。",
+        )
+        .replace("精算课堂", "互动课堂")
+    )
 
 
 def outputs():
@@ -121,7 +149,9 @@ def outputs():
             continue
         dest = public / "c" / key
         files[dest / "cards.js"] = bundle(data)
-        files[dest / "questions.js"] = (SOURCE.parent / "quiz.js").read_text("utf8") + "\n" + (source / "practice.js").read_text("utf-8-sig")
+        files[dest / "questions.js"] = (
+            (SOURCE.parent / "quiz.js").read_text("utf8") + "\n" + (source / "practice.js").read_text("utf-8-sig")
+        )
         files[dest / "index.html"] = course_page()
         if not (ROOT / "backend" / f"rules_{key}.py").is_file():
             raise ValueError(f"Missing calculator rules for {key}")

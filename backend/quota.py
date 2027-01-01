@@ -1,4 +1,5 @@
 """Reserve one student request against the shared SQLite limits."""
+
 from contextlib import closing
 import hmac
 import sqlite3
@@ -19,7 +20,8 @@ def reserve(path, key, ip, now):
         db.execute("DELETE FROM quota WHERE ts <= ? AND ts < ?", (now - 60, midnight))
         total, day, minute = db.execute(
             "SELECT SUM(ts >= ?), SUM(ts >= ? AND client = ?), SUM(ts > ? AND client = ?) FROM quota",
-            (midnight, midnight, client, now - 60, client)).fetchone()
+            (midnight, midnight, client, now - 60, client),
+        ).fetchone()
         if (total or 0) >= TOTAL_DAY or (day or 0) >= PER_DAY:
             raise Problem(429, "今天的 AI 提问次数已用完，请先使用本地知识卡。")
         if (minute or 0) >= PER_MINUTE:

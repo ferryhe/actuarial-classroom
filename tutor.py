@@ -1,4 +1,5 @@
 """HTTP entry point. Keep the evaluation API available to isolated course checks."""
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
@@ -18,9 +19,17 @@ from backend.calculator import calculate, checked_math, display, verified
 from backend.course import FOCUS, PROMPT, bundled_cards, in_scope, load_cards, messages, outside
 from backend.provider import complete
 from backend.quota import reserve
-from backend.review import (ANNUITY_TIMING, RELATIONS, course_steps, fixed_reasoning,
-                            payment_change, prose_feedback, remaining_payments,
-                            review_feedback, rule_feedback)
+from backend.review import (
+    ANNUITY_TIMING,
+    RELATIONS,
+    course_steps,
+    fixed_reasoning,
+    payment_change,
+    prose_feedback,
+    remaining_payments,
+    review_feedback,
+    rule_feedback,
+)
 
 
 ORIGIN = "https://classroom.aiactuary.cn"
@@ -54,9 +63,12 @@ class Tutor(BaseHTTPRequestHandler):
             raise Problem(404, "接口不存在。")
         if self.headers.get_all("Origin") != [ORIGIN]:
             raise Problem(403, "请在课堂页面提问。")
-        if (len(self.headers.get_all("Content-Type", [])) != 1 or
-                self.headers.get_content_type() != "application/json" or
-                "Content-Encoding" in self.headers or "Transfer-Encoding" in self.headers):
+        if (
+            len(self.headers.get_all("Content-Type", [])) != 1
+            or self.headers.get_content_type() != "application/json"
+            or "Content-Encoding" in self.headers
+            or "Transfer-Encoding" in self.headers
+        ):
             raise Problem(415, "请求格式不支持。")
         lengths = self.headers.get_all("Content-Length", [])
         if len(lengths) != 1 or not lengths[0].isdigit() or not 0 < int(lengths[0]) <= MAX_BODY:
@@ -87,8 +99,9 @@ class Tutor(BaseHTTPRequestHandler):
         ip, topic, turns, card, rules = self.parse_ask()
         try:
             question = turns[-1]["content"]
-            calc = (calculate(topic, question, card) if rules is None
-                    else subject.calculate(topic, question, card, rules))
+            calc = (
+                calculate(topic, question, card) if rules is None else subject.calculate(topic, question, card, rules)
+            )
         except ArithmeticError:
             raise Problem(422, "计算与验算不一致，未给出结果。请核对题目条件。") from None
         if not self.server.calls.acquire(blocking=False):
