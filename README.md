@@ -25,6 +25,11 @@
 
 `uv sync --locked --no-dev` 会安装阅读室所需的 `psycopg2-binary`。服务从环境变量 `READING_DSN` 或服务凭据 `reading_dsn` 读取 PostgreSQL 连接。只授予 `life_reading` 模式的 USAGE 和其中 `documents(id, metadata, active)`、`passages` 的 SELECT。仅导入允许使用摘要、引用并用于模型讲解的资料。正文、索引、私有检索组件和凭据不得放入公开仓库或静态目录。
 
+检索包需提供 `ai_actuarial.agentic_rag.life` 的两个接口。更换版本时请核对以下约定。
+
+- `retrieve(reading_query, query, scope)` 只在 `scope` 的资料编号内检索，返回 `evidence`、`metadata`、`profile` 和 `kb_id`。每条命中需带 `doc_id`、`retrieval_method` 和 `keyword_relevance_100`。正文片段以 `seq` 定位，引用还需保留标题、原文链接和摘录。
+- `expert_messages(turns, chunks, instructions)` 返回以系统消息开头的对话。回答中的 `[1]` 等编号对应本轮证据顺序，不能沿用上一轮的编号。
+
 ## 先做一个小实验
 
 100 人刚过生日，预计一年后还有 64 人活着。半年时，你预计还有多少人？
@@ -140,7 +145,7 @@ uv run python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 用 `uv run ruff format .` 格式化代码。CI 在 Python 3.13 和 3.14 上分别校验课程产物并运行单元测试。可用 `uv run --python 3.13 --locked --no-dev python -B -m unittest discover -s tests` 在本地检查最低版本。
 
-CI 在两个 Python 版本下都使用临时 PostgreSQL 16 检查只读查询、资料筛选、表格引用和隔离启动后的阅读室接口。要在本地复现，请在空的测试库执行 [tests/reading.sql](tests/reading.sql)，将 `READING_TEST_DSN` 设为该库的连接串，再运行上述单元测试。未设置时只跳过数据库集成测试。测试使用合成资料，模型和私有检索组件由测试替身模拟。
+CI 在两个 Python 版本下都使用临时 PostgreSQL 16 检查只读查询、资料筛选、表格引用和隔离启动后的阅读室接口。要在本地复现，请在空的测试库执行 [tests/reading.sql](tests/reading.sql)，将 `READING_TEST_DSN` 设为该库的连接串，再运行上述单元测试。未设置时跳过数据库集成测试。公开 CI 使用合成资料并模拟模型和私有检索组件。本地同时设置 `READING_ENGINE` 指向已审核的检索包时，集成测试还会检查真实检索记录和引用，无需模型密钥。
 
 生产服务通过仓库外的配置指定 Python 3.14 解释器，保留 `-I -B tutor.py` 启动参数。更新前在目标主机核对 SQLite、TLS、课程加载、PostgreSQL 驱动和检索组件。更新后分别检查 `/api/classroom/status` 和 `/api/classroom/reading`，并验证阅读助手能检索到所选资料。未配置阅读室数据库时普通助教仍可独立使用。
 

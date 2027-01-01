@@ -722,6 +722,13 @@ class TutorTests(unittest.TestCase):
             self.assertIn("40 | 0.001", refs[0]["excerpt"])
             self.assertNotIn("80 |", refs[0]["excerpt"])
             self.assertEqual(self.call(dict(request, ids=[8]), path=tutor.READING)[0], 404)
+            if os.getenv("READING_ENGINE"):
+                messages, refs, metadata = course.reading_context(turns, catalog, ids, "table", "mortality")
+                self.assertEqual(messages[0]["role"], "system")
+                self.assertTrue(metadata["tool_trace"])
+                self.assertEqual({ref["id"] for ref in refs}, {7})
+                cited = course.reading_answer("40 岁死亡率为 0.001 [1]。", refs)
+                self.assertIn("40 | 0.001", cited["references"][0]["excerpt"])
             self.transport.assert_not_called()
 
     @patch("backend.course.reading_engine")
